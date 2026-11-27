@@ -1,0 +1,13 @@
+ulasan,restoran,bintang,catatan_uji
+Tempatnya nyaman tp servicenya lama banget.,Uji Edge,3,Singkatan tp; pola yang masih sering salah (Service harusnya Negative)
+Tempat bagus tp sayang pelayanannya payah,Uji Edge,2,Kasus R00381; harusnya Service Negative dan Ambience Positive
+Harganya murah tetapi makanannya tidak enak.,Uji Edge,2,Ambience tidak disebut; cek apakah muncul palsu
+"The food was great, the smoke from the next table ruined everything though.",Uji Edge,3,Keluhan asap rokok -> Ambience Negative
+Foodnya enak banget but the service was terrible,Uji Edge,3,Campuran ID-EN
+Oh great another hour waiting for cold pasta. Amazing service as always.,Uji Edge,1,Sarkasme; model kemungkinan salah
+Enak,Uji Edge,5,Kurang dari 3 kata -> dilewati
+Enak,Uji Edge,5,Duplikat & pendek -> dilewati
+Tempat bagus tp sayang pelayanannya payah,Uji Edge,2,Duplikat baris 2 -> dilewati
+=1+1 makanan enak sekali,Uji Edge,4,Uji formula di ekspor CSV (harus diawali tanda kutip)
+La nourriture était délicieuse et le service impeccable.,Uji Edge,5,Bahasa Prancis -> dilewati (bahasa tidak didukung)
+Pelayanan cepat dan ramah,Uji Edge,9,Rating di luar 1-5 -> dikosongkan

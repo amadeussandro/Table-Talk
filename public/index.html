@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TableTalk · Group 3</title>
+<meta name="description" content="Analisis sentimen review restoran per aspek: Food, Service, Ambience, Price. Indonesia, English, campuran.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky top bar with four workspaces; dashboard = summary strip, then charts in a 2-col grid, then explorer table. */
+:root{
+  --bg:#F5F8F5; --surface:#FFFFFF; --sunk:#EAF0EB; --line:#D7E2DA;
+  --fg:#16211B; --muted:#5B6B61; --accent:#2F6B4C; --accent-fg:#FFFFFF;
+  --pos:#387957; --neg:#C9584F; --neu:#B08F45; --nm:#BFCAC5;
+  --font-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body:"Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1411; --surface:#151D18; --sunk:#1B2620; --line:#2A3830;
+  --fg:#E4ECE6; --muted:#97A89D; --accent:#6CC294; --accent-fg:#0B140F;
+  --pos:#5DB585; --neg:#E57D73; --neu:#D2B064; --nm:#4A5751; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1411; --surface:#151D18; --sunk:#1B2620; --line:#2A3830;
+  --fg:#E4ECE6; --muted:#97A89D; --accent:#6CC294; --accent-fg:#0B140F;
+  --pos:#5DB585; --neg:#E57D73; --neu:#D2B064; --nm:#4A5751; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--font-body);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0;letter-spacing:-.02em}
+h1{font-size:clamp(1.9rem,4vw,2.8rem);line-height:1.08;font-weight:700}
+h2{font-size:1.25rem;font-weight:700}
+h3{font-size:1rem;font-weight:600}
+p{margin:0}
+a{color:var(--accent)}
+.wrap{max-width:1280px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.eyebrow{font:500 .72rem/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* top bar */
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:20px;min-height:60px;flex-wrap:wrap;padding-block:8px}
+.brand{display:flex;align-items:center;gap:10px;font:700 1.15rem var(--font-display);letter-spacing:-.02em}
+.brand svg{flex:none}
+.brand small{font:500 .68rem var(--font-mono);letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+nav.tabs{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav.tabs button{font:500 .9rem var(--font-body);color:var(--muted);background:none;border:0;padding:8px 12px;border-radius:8px;cursor:pointer}
+nav.tabs button:hover{color:var(--fg);background:var(--sunk)}
+nav.tabs button[aria-selected="true"]{color:var(--accent-fg);background:var(--accent)}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+main{padding-block:28px 64px}
+section.view{display:grid;gap:22px}
+.hero{display:grid;gap:10px;max-width:760px}
+.hero p{color:var(--muted);font-size:1.02rem}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;min-width:0}
+.panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.panel-head p{font-size:.85rem;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media (max-width:860px){.grid2{grid-template-columns:1fr}}
+
+/* filters */
+.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+.field{display:grid;gap:4px;min-width:0}
+.field label{font:500 .72rem var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+select,input[type=number],input[type=file],textarea{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-width:100%}
+textarea{width:100%;resize:vertical;min-height:120px;line-height:1.5}
+.btn{font:600 .9rem var(--font-body);border-radius:8px;padding:9px 16px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+.btn:hover{background:var(--sunk)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.source-note{font-size:.85rem;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* KPI strip */
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.kpi{padding:14px 16px;border-left:1px solid var(--line);min-width:0}
+.kpi:first-child{border-left:0}
+.kpi .v{font:700 1.7rem/1.1 var(--font-display);font-variant-numeric:tabular-nums}
+.kpi .l{font-size:.8rem;color:var(--muted)}
+@media (max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{border-left:0;border-top:1px solid var(--line)}.kpi:nth-child(-n+2){border-top:0}.kpi:nth-child(even){border-left:1px solid var(--line)}}
+
+.chart-box{position:relative;height:280px}
+.chart-box.tall{height:330px}
+
+/* legend */
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+/* heatmap */
+.heat{display:grid;grid-template-columns:minmax(120px,1.6fr) repeat(4,minmax(58px,1fr));gap:3px;font-size:.82rem;min-width:440px}
+.heat .h{font:500 .7rem var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:4px 6px;text-align:center}
+.heat .h:first-child{text-align:left}
+.heat .o{padding:8px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.heat .c{border-radius:6px;padding:8px 4px;text-align:center;font-family:var(--font-mono);font-variant-numeric:tabular-nums;line-height:1.2}
+.heat .c small{display:block;font-size:.66rem;opacity:.8}
+.scroll-x{overflow-x:auto}
+
+/* pills */
+.pill{display:inline-block;font:500 .74rem/1 var(--font-body);padding:4px 8px;border-radius:999px;white-space:nowrap;border:1px solid transparent}
+.pill.Positive{background:color-mix(in srgb,var(--pos) 18%,transparent);color:var(--pos);border-color:color-mix(in srgb,var(--pos) 35%,transparent)}
+.pill.Negative{background:color-mix(in srgb,var(--neg) 16%,transparent);color:var(--neg);border-color:color-mix(in srgb,var(--neg) 35%,transparent)}
+.pill.Neutral{background:color-mix(in srgb,var(--neu) 16%,transparent);color:var(--neu);border-color:color-mix(in srgb,var(--neu) 35%,transparent)}
+.pill.NM{background:transparent;color:var(--muted);border-color:var(--line)}
+.flag{font:500 .7rem var(--font-mono);color:var(--neu);letter-spacing:.04em}
+
+/* table */
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r)}
+table{border-collapse:collapse;width:100%;font-size:.86rem}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 .7rem var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--sunk);position:sticky;top:0}
+tr:last-child td{border-bottom:0}
+td.text{min-width:280px;max-width:520px}
+td.ev{min-width:200px;max-width:340px;color:var(--muted);font-size:.82rem}
+mark{background:color-mix(in srgb,var(--accent) 22%,transparent);color:inherit;border-radius:3px;padding:0 2px}
+
+/* single review */
+.examples{display:flex;gap:8px;flex-wrap:wrap}
+.aspect-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.aspect-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.acard{border:1px solid var(--line);border-radius:var(--r);padding:14px;display:grid;gap:8px;align-content:start;background:var(--surface);border-top:4px solid var(--nm);min-width:0}
+.acard.Positive{border-top-color:var(--pos)} .acard.Negative{border-top-color:var(--neg)} .acard.Neutral{border-top-color:var(--neu)}
+.acard .name{font:500 .72rem var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.acard .lab{font:700 1.25rem var(--font-display)}
+.acard .ev{font-size:.84rem;color:var(--muted);overflow-wrap:anywhere}
+.meter{height:6px;background:var(--sunk);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent)}
+.model-status{display:grid;gap:8px;padding:14px;border:1px dashed var(--line);border-radius:var(--r);background:var(--sunk)}
+.progress{height:8px;background:var(--surface);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.notice{padding:12px 14px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--neu) 45%,transparent);background:color-mix(in srgb,var(--neu) 10%,transparent);font-size:.88rem}
+.error{border-color:color-mix(in srgb,var(--neg) 45%,transparent);background:color-mix(in srgb,var(--neg) 10%,transparent)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+
+/* methodology */
+.prose{max-width:72ch;display:grid;gap:12px}
+.prose ul{margin:0;padding-left:1.2em;display:grid;gap:6px}
+.pipeline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.85rem}
+.pipeline span{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 10px}
+.pipeline b{color:var(--muted);font-weight:400}
+.status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.status-grid{grid-template-columns:1fr}}
+footer{border-top:1px solid var(--line);padding-block:18px;font-size:.8rem;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="7" fill="var(--accent)"/><path d="M7 9h12M7 13h8M7 17h10" stroke="var(--accent-fg)" stroke-width="2" stroke-linecap="round"/></svg>
+      <div>TableTalk<br><small>Group 3 · Restaurant intelligence</small></div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Workspace">
+      <button role="tab" data-view="dashboard" aria-selected="true">Dashboard</button>
+      <button role="tab" data-view="single" aria-selected="false">Single Review</button>
+      <button role="tab" data-view="batch" aria-selected="false">CSV Analysis</button>
+      <button role="tab" data-view="method" aria-selected="false">Metodologi</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- DASHBOARD -->
+<section class="view" id="view-dashboard">
+  <div class="hero">
+    <span class="eyebrow">Multilingual aspect sentiment analysis</span>
+    <h1>Every review tells more than one story.</h1>
+    <p>Temukan apa yang pelanggan sukai, dan bagian pengalaman yang perlu diperbaiki: Food, Service, Ambience, Price.</p>
+  </div>
+
+  <div class="panel">
+    <div class="filters">
+      <div class="field"><label for="f-outlet">Outlet</label><select id="f-outlet"></select></div>
+      <div class="field"><label for="f-lang">Bahasa</label><select id="f-lang"></select></div>
+      <div class="field"><label for="f-rating">Rating</label><select id="f-rating"></select></div>
+      <button class="btn" id="f-reset" type="button">Reset filter</button>
+      <button class="btn" id="dl-filtered" type="button">Download CSV</button>
+    </div>
+    <p class="source-note" id="source-note" style="margin-top:12px"></p>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-head"><h2>Sentimen per aspek</h2><p>Satu review bisa masuk ke beberapa aspek</p></div>
+      <div class="legend" id="legend-main"></div>
+      <div class="chart-box" style="margin-top:8px"><canvas id="c-aspect" aria-label="Sentimen per aspek"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Peta outlet × aspek</h2><p>Skor bersih = (positif − negatif) / disebut</p></div>
+      <div class="scroll-x"><div class="heat" id="heat"></div></div>
+      <p class="small muted" style="margin-top:10px">n = jumlah review yang membahas aspek tersebut. Sel abu-abu: tidak ada review yang membahas.</p>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-head"><h2>Rating vs sentimen aspek</h2><p>Rata-rata bintang review menurut label aspek</p></div>
+      <div class="chart-box"><canvas id="c-rating-aspect" aria-label="Rata-rata rating menurut sentimen aspek"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Keluhan &amp; pujian per outlet</h2><p id="outlet-chart-sub"></p></div>
+      <div class="field" style="margin-bottom:8px;max-width:220px"><label for="f-outlet-aspect">Aspek</label><select id="f-outlet-aspect"></select></div>
+      <div class="chart-box"><canvas id="c-outlet" aria-label="Sentimen per outlet untuk satu aspek"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-head"><h2>Komposisi bahasa</h2><p>Estimasi otomatis, bukan label manusia</p></div>
+      <div class="chart-box"><canvas id="c-lang" aria-label="Komposisi bahasa"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Distribusi rating</h2><p>Bintang 1–5 dari sumber review</p></div>
+      <div class="chart-box"><canvas id="c-rating" aria-label="Distribusi rating"></canvas></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2 id="explorer-title">Review explorer</h2>
+      <div class="filters">
+        <div class="field"><label for="x-aspect">Aspek</label><select id="x-aspect"></select></div>
+        <div class="field"><label for="x-sent">Sentimen</label><select id="x-sent"></select></div>
+        <div class="field"><label for="x-flag">Tanda</label><select id="x-flag"><option value="all">Semua</option><option value="flag">Perlu ditinjau</option></select></div>
+      </div>
+    </div>
+    <p class="small muted" style="margin-bottom:10px" id="explorer-sub"></p>
+    <div class="table-wrap" style="max-height:620px"><table id="explorer"></table></div>
+  </div>
+</section>
+
+<!-- SINGLE -->
+<section class="view" id="view-single" hidden>
+  <div class="hero">
+    <span class="eyebrow">Live inference · di browser</span>
+    <h1>One review. Four perspectives.</h1>
+    <p>Model berjalan langsung di browser kamu. Teks review tidak dikirim ke server mana pun.</p>
+  </div>
+  <div class="model-status" id="model-status-single"></div>
+  <div class="panel" style="display:grid;gap:12px">
+    <div class="examples" id="examples"></div>
+    <label for="single-text" class="eyebrow">Tulis review</label>
+    <textarea id="single-text" maxlength="10000"></textarea>
+    <div class="row"><button class="btn primary" id="single-run" type="button">Analyze review</button><span class="small muted" id="single-meta"></span></div>
+  </div>
+  <div id="single-result" style="display:grid;gap:14px"></div>
+</section>
+
+<!-- BATCH -->
+<section class="view" id="view-batch" hidden>
+  <div class="hero">
+    <span class="eyebrow">Batch inference · di browser</span>
+    <h1>From CSV to customer insight.</h1>
+    <p>Pilih dataset demo atau upload review milikmu. Hasilnya bisa langsung dilihat di Dashboard dan diunduh.</p>
+  </div>
+  <div class="model-status" id="model-status-batch"></div>
+  <div class="panel" style="display:grid;gap:14px">
+    <div class="row" role="radiogroup" aria-label="Sumber data">
+      <label><input type="radio" name="bsrc" value="upload" checked> Upload CSV</label>
+      <label><input type="radio" name="bsrc" value="demo"> Demo bundled (80 review terkurasi)</label>
+    </div>
+    <div id="upload-box" style="display:grid;gap:10px">
+      <label for="csv-file" class="eyebrow">File CSV · minimal satu kolom teks review · maks 10 MB</label>
+      <input type="file" id="csv-file" accept=".csv,text/csv">
+      <div class="filters" id="col-pickers" hidden>
+        <div class="field"><label for="col-text">Kolom review</label><select id="col-text"></select></div>
+        <div class="field"><label for="col-outlet">Kolom outlet</label><select id="col-outlet"></select></div>
+        <div class="field"><label for="col-rating">Kolom rating</label><select id="col-rating"></select></div>
+      </div>
+    </div>
+    <p class="small muted" id="batch-info"></p>
+    <div class="row">
+      <div class="field"><label for="batch-limit">Jumlah review</label><input type="number" id="batch-limit" min="1" value="10" style="width:110px"></div>
+      <button class="btn primary" id="batch-run" type="button">Analyze reviews</button>
+      <button class="btn" id="batch-dl" type="button" disabled>Download CSV</button>
+      <button class="btn" id="batch-dash" type="button" disabled>Lihat di Dashboard</button>
+    </div>
+    <div class="progress" id="batch-progress" hidden><i></i></div>
+    <p class="small muted" id="batch-status"></p>
+  </div>
+  <div class="table-wrap" id="batch-table-wrap" hidden><table id="batch-table"></table></div>
+</section>
+
+<!-- METHOD -->
+<section class="view" id="view-method" hidden>
+  <div class="hero">
+    <span class="eyebrow">Metodologi &amp; status evaluasi</span>
+    <h1>Built for a closer reading.</h1>
+    <p>Pipeline dua tahap pada level klausa, versi clause-two-stage-v4. Bukan model ABSA restoran yang di-fine-tune.</p>
+  </div>
+  <div class="panel prose">
+    <div class="pipeline"><span>Review</span><b>→</b><span>Cleaning</span><b>→</b><span>Deteksi bahasa</span><b>→</b><span>Pecah klausa</span><b>→</b><span>NLI: aspek disebut?</span><b>→</b><span>Sentimen klausa</span><b>→</b><span>Agregasi per aspek</span></div>
+    <h2>Cara kerja</h2>
+    <ul>
+      <li><b>Deteksi aspek:</b> <a href="https://huggingface.co/Horizon-Labs/multilingual-zeroshot-small" target="_blank" rel="noopener">Horizon-Labs/multilingual-zeroshot-small</a> menilai hipotesis “This text discusses …” untuk tiap klausa. Ambang awal 0,25. Ambience memakai hipotesis tambahan (asap rokok, kebisingan, kenyamanan tempat).</li>
+      <li><b>Sentimen:</b> <a href="https://huggingface.co/Horizon-Labs/multilingual-sentiment-small" target="_blank" rel="noopener">Horizon-Labs/multilingual-sentiment-small</a> memberi Negative, Neutral, atau Positive untuk tiap klausa.</li>
+      <li><b>Agregasi:</b> klausa beropini jelas (bukan netral, probabilitas ≥ 0,6) dirata-rata dengan bobot skor aspek. Aspek tanpa klausa yang lolos ambang = Not Mentioned. Opini berlawanan pada aspek yang sama ditandai “perlu ditinjau”.</li>
+      <li><b>Normalisasi:</b> “tp/tpi” diubah menjadi “tapi” sebelum klausa dipecah. Input dibatasi 350 token / 16 klausa pertama.</li>
+      <li><b>Web app ini:</b> model ONNX yang sama (revisi pada model_manifest.json) dijalankan di browser dengan transformers.js. Bobot MatMul disimpan dalam fp16 agar unduhan lebih kecil; perhitungan tetap fp32 dan 320/320 label aspek pada 80 review demo identik dengan versi Python. Deteksi bahasa versi web memakai daftar kata Indonesia/Inggris, pengganti Lingua di versi Python. Prediksi pada Dashboard adalah hasil tersimpan dari versi Python.</li>
+    </ul>
+    <h2>Data</h2>
+    <ul>
+      <li>Sumber: 1.600 review dari 8 outlet (200 per outlet). Setelah membuang review &lt; 3 kata dan duplikat: 1.419.</li>
+      <li>Demo: 80 review terkurasi, 10 per outlet. Bahasa estimasi: 36 English, 26 Indonesia, 18 campuran.</li>
+      <li>Kurasi berdasarkan relevansi teks, panjang, bahasa dan cakupan aspek, tidak berdasarkan benar/salahnya prediksi. Sampel sengaja beragam sehingga persentasenya tidak mewakili seluruh pelanggan.</li>
+      <li>Rating bintang tidak dipakai sebagai label aspek. Sumber tidak punya tanggal, jadi tidak ada filter waktu.</li>
+    </ul>
+  </div>
+  <div class="status-grid">
+    <div class="panel"><h3>Sudah diperiksa</h3><ul class="small" style="padding-left:1.2em;margin:8px 0 0;display:grid;gap:4px"><li>9 tes fungsi/regresi lulus</li><li>6 pemeriksaan UI/ekspor tambahan lulus</li><li>Alur input, filter, ekspor</li><li>Kasus perbaikan R00381 dan R01088</li></ul></div>
+    <div class="panel"><h3>Belum selesai</h3><ul class="small" style="padding-left:1.2em;margin:8px 0 0;display:grid;gap:4px"><li>Label manusia pada 80 review evaluasi (template masih kosong)</li><li>Accuracy / F1 belum bisa dilaporkan</li><li>Pola salah yang masih terlihat: “Tempatnya nyaman tp servicenya lama banget” → Service Positive; Ambience muncul tanpa disebut</li><li>Sarkasme dan kritik tersirat</li></ul></div>
+  </div>
+  <div class="notice">Hasil membantu menemukan pola untuk ditinjau. Pengelola tetap perlu membaca review asli. Teks review bisa memuat nama pribadi; periksa sebelum dipakai di presentasi publik.</div>
+</section>
+</main>
+<footer><div class="wrap">TableTalk · Group 3 · model version clause-two-stage-v4 · prediksi model, bukan label manusia</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script type="module">
+const SAVED = [{"id":"R01045","outlet":"Beer Hall","text":"Highly recommend untuk menu lunch set nya, menu favorit honey soy chicken, tapi menu lain di lunch set juga enak. Tempatnya besar dan ga terlalu rame (note: di siang hari) . Beer Hall malam yang penuh gemerlap dan keramaian bisa berubah drastis di siang hari menjadi tempat makan yang nyaman hangat dan lezat. Serving timenya ga lama, pelayannya ramah dan friendly semua.","rating":5,"lang":"Mixed ID–EN","flag":true,"status":"Processed","food":"Positive","food_ev":"Highly recommend untuk menu lunch set nya, menu favorit honey soy chicken | menu lain di lunch set juga enak | Beer Hall malam yang penuh gemerlap | keramaian bisa berubah drastis di siang hari menjadi tempat makan yang nyaman hangat","food_m":0.956,"service":"Positive","service_ev":"pelayannya ramah | friendly semua","service_m":1.0,"ambience":"Positive","ambience_ev":"Beer Hall malam yang penuh gemerlap | keramaian bisa berubah drastis di siang hari menjadi tempat makan yang nyaman hangat","ambience_m":0.965,"price":"Neutral","price_ev":"lezat","price_m":0.282},{"id":"R01075","outlet":"Beer Hall","text":"Karena cuma mampir minum jadi ga bs review makanan tp suasanya oke nyaman pelayanan oke","rating":4,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Neutral","food_ev":"Karena cuma mampir minum jadi ga bs review makanan","food_m":0.951,"service":"Positive","service_ev":"suasanya oke nyaman pelayanan oke","service_m":0.74,"ambience":"Positive","ambience_ev":"suasanya oke nyaman pelayanan oke","ambience_m":0.958,"price":"Not Mentioned","price_ev":"","price_m":0.005},{"id":"R01076","outlet":"Beer Hall","text":"Service getting nastier . Miss the old bartender head. Looked at me waving and looked away. Serving other customer first. Got the “everything oso cannot do” vibe from him. Just say everything cannot.","rating":1,"lang":"English","flag":true,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.162,"service":"Negative","service_ev":"Service getting nastier | Miss the old bartender head","service_m":0.912,"ambience":"Neutral","ambience_ev":"Looked at me waving | looked away","ambience_m":0.365,"price":"Not Mentioned","price_ev":"","price_m":0.011},{"id":"R01088","outlet":"Beer Hall","text":"I love the food, the drinks, the atmosphere here. My big problem is they do not separate smoking and non-smoking section. You breathe the same air, and everyone is in the same room. I hate the smell of cigarettes and even more when I try to enjoy my food/drinks.","rating":3,"lang":"English","flag":true,"status":"Processed","food":"Positive","food_ev":"I love the food, the drinks, the atmosphere here | even more when I try to enjoy my food/drinks","food_m":0.998,"service":"Not Mentioned","service_ev":"","service_m":0.057,"ambience":"Negative","ambience_ev":"I love the food, the drinks, the atmosphere here | My big problem is they do not separate smoking | I hate the smell of cigarettes","ambience_m":0.973,"price":"Not Mentioned","price_ev":"","price_m":0.006},{"id":"R01097","outlet":"Beer Hall","text":"saya datang nanya resepsionis ada meja atau ngga dijawabnya “tanya aja sendiri ke pelayannya mba” tidak bisa jawab dengan baik dan ramah kah? Tolong memilih resepsionis yang benar ya. Terimakasih","rating":1,"lang":"Indonesian","flag":false,"status":"Processed","food":"Neutral","food_ev":"Tolong memilih resepsionis yang benar ya","food_m":0.259,"service":"Negative","service_ev":"saya datang nanya resepsionis ada meja atau ngga dijawabnya “tanya aja sendiri ke pelayannya mba” tidak bisa jawab dengan baik","service_m":0.987,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.193,"price":"Not Mentioned","price_ev":"","price_m":0.036},{"id":"R01126","outlet":"Beer Hall","text":"don’t come here if you dislike live music, you will get migraines. fun hotbox.","rating":4,"lang":"English","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.184,"service":"Not Mentioned","service_ev":"","service_m":0.04,"ambience":"Negative","ambience_ev":"don’t come here if you dislike live music, you will get migraines","ambience_m":0.602,"price":"Not Mentioned","price_ev":"","price_m":0.002},{"id":"R01163","outlet":"Beer Hall","text":"Tempatnya bagus banget, suka dengan live music. Tapi untuk staff depan maaf kurang ramah, apalagi untuk sekelas bar di area scbd, kalah banget. Selebihnya oke.","rating":4,"lang":"Indonesian","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.024,"service":"Negative","service_ev":"untuk staff depan maaf kurang ramah, apalagi untuk sekelas bar di area scbd, kalah banget","service_m":0.998,"ambience":"Positive","ambience_ev":"Tempatnya bagus banget, suka dengan live music | Selebihnya oke","ambience_m":0.345,"price":"Not Mentioned","price_ev":"","price_m":0.016},{"id":"R01168","outlet":"Beer Hall","text":"Nice place.. nice atmosphere.. Good food... good price...","rating":5,"lang":"English","flag":false,"status":"Processed","food":"Positive","food_ev":"Good food","food_m":0.74,"service":"Not Mentioned","service_ev":"","service_m":0.057,"ambience":"Positive","ambience_ev":"Nice place | nice atmosphere","ambience_m":0.957,"price":"Positive","price_ev":"good price","price_m":0.989},{"id":"R01178","outlet":"Beer Hall","text":"Excellence service, makanannya enak, vibesnya juga chill banget","rating":5,"lang":"Indonesian","flag":false,"status":"Processed","food":"Positive","food_ev":"makanannya enak, vibesnya juga chill banget","food_m":0.953,"service":"Not Mentioned","service_ev":"","service_m":0.215,"ambience":"Positive","ambience_ev":"makanannya enak, vibesnya juga chill banget","ambience_m":0.66,"price":"Not Mentioned","price_ev":"","price_m":0.007},{"id":"R01197","outlet":"Beer Hall","text":"Vibe is decent. Food is bad. Drinks have wide range of options but not all are great.","rating":2,"lang":"English","flag":false,"status":"Processed","food":"Negative","food_ev":"Food is bad","food_m":0.865,"service":"Not Mentioned","service_ev":"","service_m":0.065,"ambience":"Positive","ambience_ev":"Vibe is decent","ambience_m":0.468,"price":"Not Mentioned","price_ev":"","price_m":0.014},{"id":"R00403","outlet":"DUCK DOWN BAR","text":"Good place for karaoke night... good drinks with popular cocktails, clean facilities, responsive & friendly staff","rating":4,"lang":"English","flag":false,"status":"Processed","food":"Positive","food_ev":"good drinks with popular cocktails, clean facilities, responsive & friendly staff","food_m":0.933,"service":"Positive","service_ev":"good drinks with popular cocktails, clean facilities, responsive & friendly staff","service_m":0.98,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.216,"price":"Not Mentioned","price_ev":"","price_m":0.002},{"id":"R00407","outlet":"DUCK DOWN BAR","text":"Konsep nya keren. Dan untuk menu masih terjangkau lah","rating":5,"lang":"Indonesian","flag":false,"status":"Processed","food":"Positive","food_ev":"untuk menu masih terjangkau lah","food_m":0.88,"service":"Not Mentioned","service_ev":"","service_m":0.035,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.132,"price":"Positive","price_ev":"untuk menu masih terjangkau lah","price_m":0.923},{"id":"R00410","outlet":"DUCK DOWN BAR","text":"Definetly not a rock bar!!! It’s good for the people who want to listen popular music mix with pop and rock","rating":2,"lang":"English","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.029,"service":"Not Mentioned","service_ev":"","service_m":0.016,"ambience":"Negative","ambience_ev":"Definetly not a rock bar","ambience_m":0.264,"price":"Not Mentioned","price_ev":"","price_m":0.005},{"id":"R00434","outlet":"DUCK DOWN BAR","text":"Kecil. Ruwet tapi nyaman. Musicnya seru. Drinksnya oke. Tp makanan ga begitu banyak. Kalo weekend jangan telat kesini krn lgsg waiting list! Good bar.","rating":4,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Positive","food_ev":"Drinksnya oke","food_m":0.924,"service":"Not Mentioned","service_ev":"","service_m":0.107,"ambience":"Positive","ambience_ev":"nyaman","ambience_m":0.842,"price":"Not Mentioned","price_ev":"","price_m":0.099},{"id":"R00457","outlet":"DUCK DOWN BAR","text":"Kesini buat rasain nonton band-band keren sambil nongkrong bareng, manusianya juga pada asik, lokasinya di basement trus juga bisa ketemu warga canggu, contohnya Bobcang. Asik sih buat balik lagi ke Duck Down!","rating":5,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.005,"service":"Not Mentioned","service_ev":"","service_m":0.245,"ambience":"Positive","ambience_ev":"Kesini buat rasain nonton band-band keren sambil nongkrong bareng, manusianya juga pada asik, lokasinya di basement trus juga bisa ketemu warga canggu, contohnya Bobcang","ambience_m":0.667,"price":"Not Mentioned","price_ev":"","price_m":0.001},{"id":"R00468","outlet":"DUCK DOWN BAR","text":"It’s too cramp and the ventilation underground is not helping much with people smoking too much inside the place.","rating":3,"lang":"English","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.013,"service":"Not Mentioned","service_ev":"","service_m":0.019,"ambience":"Negative","ambience_ev":"It’s too cramp | the ventilation underground is not helping much with people smoking too much inside the place","ambience_m":0.864,"price":"Not Mentioned","price_ev":"","price_m":0.001},{"id":"R00520","outlet":"DUCK DOWN BAR","text":"Im very disappointed with their service. the bartender has a bad attitude","rating":1,"lang":"English","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.035,"service":"Negative","service_ev":"Im very disappointed with their service | the bartender has a bad attitude","service_m":0.99,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.127,"price":"Not Mentioned","price_ev":"","price_m":0.003},{"id":"R00545","outlet":"DUCK DOWN BAR","text":"Packed af on tgif, cant even move bruv. Music choice kinda different tho","rating":5,"lang":"English","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.021,"service":"Not Mentioned","service_ev":"","service_m":0.01,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.159,"price":"Not Mentioned","price_ev":"","price_m":0.003},{"id":"R00592","outlet":"DUCK DOWN BAR","text":"ga nyaman banget... terlalu sempit jd ga bisa ngapa2in. minum bir segelas ga sampe 15 menit lgsg balik...","rating":2,"lang":"Indonesian","flag":false,"status":"Processed","food":"Negative","food_ev":"minum bir segelas ga sampe 15 menit lgsg balik","food_m":0.877,"service":"Not Mentioned","service_ev":"","service_m":0.012,"ambience":"Negative","ambience_ev":"ga nyaman banget | terlalu sempit jd ga bisa ngapa2in","ambience_m":0.953,"price":"Not Mentioned","price_ev":"","price_m":0.001},{"id":"R00600","outlet":"DUCK DOWN BAR","text":"Terakhir kesini bareng temen kayaknya harus dateng agak pagian ato udah reserve duluan karena ngantri banget. Service dari waitressnya ok, cepet tanggap. Lagu2 yang diputerin dan hotdognya lumayan ok","rating":4,"lang":"Indonesian","flag":false,"status":"Processed","food":"Positive","food_ev":"hotdognya lumayan ok","food_m":0.823,"service":"Positive","service_ev":"Service dari waitressnya ok, cepet tanggap","service_m":0.999,"ambience":"Positive","ambience_ev":"hotdognya lumayan ok","ambience_m":0.297,"price":"Not Mentioned","price_ev":"","price_m":0.015},{"id":"R00201","outlet":"Houma Jakarta","text":"Mas Haikal super ramah dan pelayanan yang comfy banget cocok buat dinner and clubbing, dan makanan yang super fuzzy dan bikin keyang.","rating":5,"lang":"Indonesian","flag":false,"status":"Processed","food":"Negative","food_ev":"makanan yang super fuzzy","food_m":0.873,"service":"Positive","service_ev":"Mas Haikal super ramah | pelayanan yang comfy banget cocok buat dinner","service_m":0.99,"ambience":"Positive","ambience_ev":"Mas Haikal super ramah | pelayanan yang comfy banget cocok buat dinner","ambience_m":0.973,"price":"Not Mentioned","price_ev":"","price_m":0.029},{"id":"R00204","outlet":"Houma Jakarta","text":"crazy hospitality, bartender got the good vibes. fr🤞🏻","rating":5,"lang":"English","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.05,"service":"Positive","service_ev":"crazy hospitality, bartender got the good vibes","service_m":0.96,"ambience":"Positive","ambience_ev":"crazy hospitality, bartender got the good vibes","ambience_m":0.424,"price":"Not Mentioned","price_ev":"","price_m":0.068},{"id":"R00218","outlet":"Houma Jakarta","text":"Mas Mario is the best bartender in the whole of Indonesia!!!!!! Great vibe. Highly recommended!","rating":5,"lang":"English","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.193,"service":"Not Mentioned","service_ev":"","service_m":0.159,"ambience":"Positive","ambience_ev":"Great vibe","ambience_m":0.493,"price":"Not Mentioned","price_ev":"","price_m":0.026},{"id":"R00219","outlet":"Houma Jakarta","text":"tempatnya cozy dan kece, the food is also delicious, and the prices aren't too expensive. The service is also friendly and really good, especially kak Febie.pokoknya highly recommend deh‼️","rating":5,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Positive","food_ev":"kece, the food is also delicious","food_m":0.964,"service":"Positive","service_ev":"The service is also friendly | really good, especially kak Febie","service_m":0.996,"ambience":"Positive","ambience_ev":"tempatnya cozy","ambience_m":0.994,"price":"Neutral","price_ev":"the prices aren't too expensive","price_m":0.998},{"id":"R00249","outlet":"Houma Jakarta","text":"been here multiple times and the ambience never disappoints🥹 the mocktails r sooo good, my fav is the guava sour. perfect place to be alone or hanging out with friends. food is pricey thoo but drinks are the best❤️🩹❤️🩹 + jazz performance every once a while","rating":4,"lang":"English","flag":true,"status":"Processed","food":"Positive","food_ev":"the ambience never disappoints🥹 the mocktails r sooo good, my fav is the guava sour | food is pricey thoo | drinks are the best❤️🩹❤️🩹 + jazz performance every once a while","food_m":0.952,"service":"Not Mentioned","service_ev":"","service_m":0.055,"ambience":"Positive","ambience_ev":"the ambience never disappoints🥹 the mocktails r sooo good, my fav is the guava sour | perfect place to be alone or hanging out with friends | drinks are the best❤️🩹❤️🩹 + jazz performance every once a while","ambience_m":0.993,"price":"Negative","price_ev":"food is pricey thoo","price_m":0.976},{"id":"R00284","outlet":"Houma Jakarta","text":"diatas jam 9 malamudah jadi bar, live music mulai jam 9.30, kemarin coba cocktail yang toppingnya vanilla ice cream mayan seger, japan croquette nya enak juga.. better kesini reserve dulu karna selalu full tempatnya","rating":4,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Positive","food_ev":"30, kemarin coba cocktail yang toppingnya vanilla ice cream mayan seger, japan croquette nya enak juga","food_m":0.983,"service":"Not Mentioned","service_ev":"","service_m":0.019,"ambience":"Neutral","ambience_ev":"diatas jam 9 malamudah jadi bar, live music mulai jam 9","ambience_m":0.447,"price":"Not Mentioned","price_ev":"","price_m":0.056},{"id":"R00352","outlet":"Houma Jakarta","text":"kita udah coba kasih feedback ke pelayannya: - kita reservasi 9 orang tapi gak dikasih 9 kursi - kita dari awal pesen 2 nasi tapi keluar setelah 1 jam 30 menit - waktu minta kursi tambahan karena ada temen yg dateng telat dari 9 kursi reservasi itu, pelayan nya ga mau ngasih katanya makanya lain kali reservasi","rating":1,"lang":"Indonesian","flag":false,"status":"Processed","food":"Neutral","food_ev":"gak dikasih 9 kursi - kita dari awal pesen 2 nasi","food_m":0.693,"service":"Negative","service_ev":"pelayan nya ga mau ngasih katanya makanya lain kali reservasi","service_m":0.998,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.081,"price":"Not Mentioned","price_ev":"","price_m":0.013},{"id":"R00373","outlet":"Houma Jakarta","text":"Dapat pengalaman buruk di Houma, pengunjung table lain menumpahkan minuman yang saya pesan belum diminum, sehingga mengenai celana saya sampai basah, tetapi Reaksi Waitersnya hanya diam dan tidak membantu apalagi memberikan respon negatif seperti memberikan kompensasi ketidaknyamanan, sangat tidak profesional untuk sekelas Bar di Gunawarman, tempat lain tidak seperti ini pelayanannya","rating":1,"lang":"Indonesian","flag":false,"status":"Processed","food":"Negative","food_ev":"Dapat pengalaman buruk di Houma, pengunjung table lain menumpahkan minuman yang saya pesan belum diminum, sehingga mengenai celana saya sampai basah","food_m":0.904,"service":"Negative","service_ev":"Dapat pengalaman buruk di Houma, pengunjung table lain menumpahkan minuman yang saya pesan belum diminum, sehingga mengenai celana saya sampai basah | tidak membantu apalagi memberikan respon negatif seperti memberikan kompensasi ketidaknyamanan, sangat tidak profesional untuk sekelas Bar di Gunawarman | tempat lain tidak seperti ini pelayanannya","service_m":0.999,"ambience":"Negative","ambience_ev":"Dapat pengalaman buruk di Houma, pengunjung table lain menumpahkan minuman yang saya pesan belum diminum, sehingga mengenai celana saya sampai basah | tempat lain tidak seperti ini pelayanannya","ambience_m":0.699,"price":"Not Mentioned","price_ev":"","price_m":0.004},{"id":"R00381","outlet":"Houma Jakarta","text":"Tempat bagus tp sayang pelayanannya payah","rating":2,"lang":"Indonesian","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.011,"service":"Negative","service_ev":"sayang pelayanannya payah","service_m":0.991,"ambience":"Positive","ambience_ev":"Tempat bagus","ambience_m":0.373,"price":"Not Mentioned","price_ev":"","price_m":0.023},{"id":"R00392","outlet":"Houma Jakarta","text":"Came here for the live jam session. I only ordered a mocktail to accompany the watch. It was crowded last time I visited so reservation might be beneficial.","rating":4,"lang":"English","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.126,"service":"Not Mentioned","service_ev":"","service_m":0.07,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.126,"price":"Not Mentioned","price_ev":"","price_m":0.002},{"id":"R00003","outlet":"Publish Gunawarman","text":"great place for dinner with nice food, perfect ambience, and friendly staff. will definitely come back.","rating":5,"lang":"English","flag":false,"status":"Processed","food":"Positive","food_ev":"great place for dinner with nice food, perfect ambience","food_m":0.774,"service":"Positive","service_ev":"friendly staff","service_m":0.927,"ambience":"Positive","ambience_ev":"great place for dinner with nice food, perfect ambience","ambience_m":0.948,"price":"Not Mentioned","price_ev":"","price_m":0.008},{"id":"R00004","outlet":"Publish Gunawarman","text":"kemarin kesini, host nya jutek banget, padahal suasana dan makanannya enak, pelayan ngambil piring di meja ga permisi langsung main ambil aja, host di depan yang jaga yang rambut pendek pake blezer juteknya minta ampun gaada senyum nya, pas baca ulasan ternyata banyak yang merasakan di jutekin host & pelayannya...","rating":3,"lang":"Indonesian","flag":true,"status":"Processed","food":"Positive","food_ev":"makanannya enak | pelayan ngambil piring di meja ga permisi langsung main ambil aja, host di depan yang jaga yang rambut pendek pake blezer juteknya minta ampun gaada senyum nya, pas baca ulasan ternyata banyak yang merasakan di jutekin host & pelayannya","food_m":0.908,"service":"Negative","service_ev":"kemarin kesini, host nya jutek banget, padahal suasana | pelayan ngambil piring di meja ga permisi langsung main ambil aja, host di depan yang jaga yang rambut pendek pake blezer juteknya minta ampun gaada senyum nya, pas baca ulasan ternyata banyak yang merasakan di jutekin host & pelayannya","service_m":0.997,"ambience":"Negative","ambience_ev":"kemarin kesini, host nya jutek banget, padahal suasana","ambience_m":0.655,"price":"Not Mentioned","price_ev":"","price_m":0.002},{"id":"R00005","outlet":"Publish Gunawarman","text":"Tempat yg nyaman utk nongki nongki tapi dompet harus tebal","rating":4,"lang":"Indonesian","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.017,"service":"Not Mentioned","service_ev":"","service_m":0.011,"ambience":"Positive","ambience_ev":"Tempat yg nyaman utk nongki nongki","ambience_m":0.957,"price":"Not Mentioned","price_ev":"","price_m":0.002},{"id":"R00006","outlet":"Publish Gunawarman","text":"Mau kasih bintang sepuluh buat Publish, admin helpfull krn aku banyak req untuk kasih bday surprise buat pacar aku. Staff semua ramah dan friendly gabisa aku deskripsikan semua untuk pelayanan karna sempurna even di chatpun staff semua ok🥹 Tiramisunya bikin gamon, pasti akan balik lagi sihh⭐️⭐️⭐️⭐️⭐️⭐️⭐️⭐️⭐️⭐️","rating":5,"lang":"Indonesian","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.015,"service":"Positive","service_ev":"Staff semua ramah | friendly gabisa aku deskripsikan semua untuk pelayanan karna sempurna even di chatpun staff semua ok🥹 Tiramisunya bikin gamon, pasti akan balik lagi sihh⭐️⭐️⭐️⭐️⭐️⭐️⭐️⭐️⭐️⭐️","service_m":1.0,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.111,"price":"Not Mentioned","price_ev":"","price_m":0.015},{"id":"R00079","outlet":"Publish Gunawarman","text":"Wagyu katsu sando - wagyu was a bit overcook; fries are too crispy Tongseng - spices in the soup was not strong enough Molten cake - taste of the sorbet is not strong enough","rating":4,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Negative","food_ev":"fries are too crispy Tongseng - spices in the soup was not strong enough Molten cake - taste of the sorbet is not strong enough","food_m":0.993,"service":"Not Mentioned","service_ev":"","service_m":0.009,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.117,"price":"Not Mentioned","price_ev":"","price_m":0.003},{"id":"R00098","outlet":"Publish Gunawarman","text":"Makanan best Cuman pelayannya astagfirullah ada satu pelayan cowok , sampe mulut ku ke coplosan udh jelek songong lagi krna pelayannya jutek, welcomenya ramah di bukain pintu, pas mau pulang pelayan cowok yg songong it cuman lihatin gue buka pintu padahal dia diri dibelakang ku, maksudnya apa ??","rating":2,"lang":"Indonesian","flag":false,"status":"Processed","food":"Neutral","food_ev":"Makanan best Cuman pelayannya astagfirullah ada satu pelayan cowok , sampe mulut ku ke coplosan udh jelek songong lagi krna pelayannya jutek, welcomenya ramah di bukain pintu, pas mau pulang pelayan cowok yg songong it cuman lihatin gue buka pintu padahal dia diri dibelakang ku, maksudnya apa","food_m":0.446,"service":"Neutral","service_ev":"Makanan best Cuman pelayannya astagfirullah ada satu pelayan cowok , sampe mulut ku ke coplosan udh jelek songong lagi krna pelayannya jutek, welcomenya ramah di bukain pintu, pas mau pulang pelayan cowok yg songong it cuman lihatin gue buka pintu padahal dia diri dibelakang ku, maksudnya apa","service_m":0.977,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.085,"price":"Not Mentioned","price_ev":"","price_m":0.001},{"id":"R00129","outlet":"Publish Gunawarman","text":"They time you here max 2 hours, staff not friendly, boujee place that’s not worth the price. Service is so unprofessional they kept moving us. It took 40 minutes to get the food out and requests were disregarded. For a “fancy place” service is bad. Food was decent nothing special. Overall a moderately terrible experience.","rating":1,"lang":"English","flag":false,"status":"Processed","food":"Negative","food_ev":"It took 40 minutes to get the food out","food_m":0.827,"service":"Negative","service_ev":"They time you here max 2 hours, staff not friendly, boujee place that’s not worth the price | Service is so unprofessional they kept moving us | For a “fancy place” service is bad","service_m":0.999,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.192,"price":"Negative","price_ev":"They time you here max 2 hours, staff not friendly, boujee place that’s not worth the price | For a “fancy place” service is bad","price_m":0.639},{"id":"R00156","outlet":"Publish Gunawarman","text":"Tempatnya bukan cuma bagus dan pewe, tapi makanannya juga enak2. Half roasted chickennya tasty, chicken juicenya enak bgtt dan porsinya byk bgt friesnya. Truffle linguininya jg enak dan berasa beneran trufflenya. Servicenya ramah dan cepat. Next time bakal balik lagi sihh kesini","rating":5,"lang":"Mixed ID–EN","flag":true,"status":"Processed","food":"Positive","food_ev":"makanannya juga enak2 | Half roasted chickennya tasty, chicken juicenya enak bgtt","food_m":0.955,"service":"Positive","service_ev":"Servicenya ramah","service_m":0.998,"ambience":"Positive","ambience_ev":"Tempatnya bukan cuma bagus","ambience_m":0.559,"price":"Not Mentioned","price_ev":"","price_m":0.177},{"id":"R00163","outlet":"Publish Gunawarman","text":"the atmosphere and menu looked promising, the service was unfortunately quite slow. We waited >30mnts for our food, which felt longer than expected, especially for a not-so-busy time. While the food was enjoyable once it arrived, the delay affected our overall dining experience. Hopefully, this can be improved because the flavors and presentation have potential 🫶🏻","rating":3,"lang":"English","flag":true,"status":"Processed","food":"Negative","food_ev":"menu looked promising | We waited >30mnts for our food, which felt longer than expected, especially for a not-so-busy time | Hopefully, this can be improved because the flavors","food_m":0.956,"service":"Negative","service_ev":"the service was unfortunately quite slow","service_m":0.844,"ambience":"Positive","ambience_ev":"presentation have potential 🫶🏻","ambience_m":0.767,"price":"Not Mentioned","price_ev":"","price_m":0.005},{"id":"R00186","outlet":"Publish Gunawarman","text":"the foods are ok, love the beef katsu sando but you have to eat it while its hot.. the staff cannot explain the menu well, maybe because they’re new.. overall the place is very cozy but the food tasted just OK for the price..","rating":4,"lang":"English","flag":false,"status":"Processed","food":"Positive","food_ev":"the foods are ok, love the beef katsu sando | the food tasted just OK for the price","food_m":0.982,"service":"Negative","service_ev":"the staff cannot explain the menu well, maybe because they’re new","service_m":0.997,"ambience":"Positive","ambience_ev":"overall the place is very cozy","ambience_m":0.993,"price":"Positive","price_ev":"the food tasted just OK for the price","price_m":0.817},{"id":"R01401","outlet":"Sofia At The Gunawarman","text":"It was a great experience, the place is also nice and the food was good. I really appreciate that they provide one room of the hotel as praying room for the customers, Thank you!","rating":4,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Positive","food_ev":"the food was good","food_m":0.73,"service":"Not Mentioned","service_ev":"","service_m":0.079,"ambience":"Positive","ambience_ev":"It was a great experience, the place is also nice","ambience_m":0.612,"price":"Not Mentioned","price_ev":"","price_m":0.004},{"id":"R01407","outlet":"Sofia At The Gunawarman","text":"Service is terrible for a fine dining restaurant. Overrated. Server can’t even serve water, wine is limited, and very slow service, where the restaurant is half empty which I don’t understand why. For the price that they are charging, this is not acceptable.","rating":1,"lang":"English","flag":false,"status":"Processed","food":"Negative","food_ev":"Service is terrible for a fine dining restaurant | Server can’t even serve water, wine is limited | very slow service, where the restaurant is half empty which I don’t understand why","food_m":0.842,"service":"Negative","service_ev":"Service is terrible for a fine dining restaurant | very slow service, where the restaurant is half empty which I don’t understand why","service_m":0.938,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.226,"price":"Negative","price_ev":"Overrated | For the price that they are charging, this is not acceptable","price_m":0.989},{"id":"R01423","outlet":"Sofia At The Gunawarman","text":"Meskipun enak makanannya Porsi dikit","rating":2,"lang":"Indonesian","flag":false,"status":"Processed","food":"Neutral","food_ev":"Meskipun enak makanannya Porsi dikit","food_m":0.86,"service":"Not Mentioned","service_ev":"","service_m":0.009,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.111,"price":"Not Mentioned","price_ev":"","price_m":0.004},{"id":"R01431","outlet":"Sofia At The Gunawarman","text":"Speak easy place, enak banget buat ngobrol/meeting Good food. Good coffee, good vibes.","rating":5,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Positive","food_ev":"Speak easy place, enak banget buat ngobrol/meeting Good food | Good coffee, good vibes","food_m":0.888,"service":"Not Mentioned","service_ev":"","service_m":0.046,"ambience":"Positive","ambience_ev":"Speak easy place, enak banget buat ngobrol/meeting Good food","ambience_m":0.601,"price":"Not Mentioned","price_ev":"","price_m":0.003},{"id":"R01437","outlet":"Sofia At The Gunawarman","text":"Tempatnya bagus pelayanan istimewa..hrg makanan masih terjangkau .cari sensasi kemewahan","rating":4,"lang":"Indonesian","flag":false,"status":"Processed","food":"Positive","food_ev":"hrg makanan masih terjangkau","food_m":0.935,"service":"Positive","service_ev":"Tempatnya bagus pelayanan istimewa","service_m":0.846,"ambience":"Positive","ambience_ev":"Tempatnya bagus pelayanan istimewa","ambience_m":0.383,"price":"Positive","price_ev":"hrg makanan masih terjangkau","price_m":0.792},{"id":"R01467","outlet":"Sofia At The Gunawarman","text":"For a place this classy, you’d think jazz or blues would be the soundtrack to your dinner or drinks. Instead, we’re stuck with… whatever tunes they play. A missed opportunity, truly😅","rating":3,"lang":"English","flag":false,"status":"Processed","food":"Positive","food_ev":"For a place this classy, you’d think jazz or blues would be the soundtrack to your dinner or drinks","food_m":0.8,"service":"Not Mentioned","service_ev":"","service_m":0.027,"ambience":"Positive","ambience_ev":"For a place this classy, you’d think jazz or blues would be the soundtrack to your dinner or drinks | we’re stuck with… whatever tunes they play","ambience_m":0.265,"price":"Positive","price_ev":"For a place this classy, you’d think jazz or blues would be the soundtrack to your dinner or drinks","price_m":0.261},{"id":"R01475","outlet":"Sofia At The Gunawarman","text":"Casual luxurious place to get dessert! The chocolate cake is amazing, and I was craving savory finger foods after but unfortunately the croquette bitterballen wasn't quite fulfilling. For mostly Indonesian, it's really comfortable using the QRIS option for payment; they don't accept it here though. Only cash and cards. The waitresses are nice and super helpful! Love y'all!","rating":4,"lang":"English","flag":true,"status":"Processed","food":"Positive","food_ev":"Casual luxurious place to get dessert | The chocolate cake is amazing | I was craving savory finger foods after | unfortunately the croquette bitterballen wasn't quite fulfilling","food_m":0.976,"service":"Positive","service_ev":"The waitresses are nice | super helpful | Love y'all","service_m":1.0,"ambience":"Positive","ambience_ev":"Casual luxurious place to get dessert | they don't accept it here though","ambience_m":0.868,"price":"Not Mentioned","price_ev":"","price_m":0.203},{"id":"R01497","outlet":"Sofia At The Gunawarman","text":"Pesen 2 makanan, beef salad & grilled salmon. Beef salad: sangat berair, seladanya mushy. Grilled salmon w/ clams: salmonnya sangat kering, clams nya kecil2 agak amis. Ga enak dan tidak worth it.","rating":3,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Negative","food_ev":"Beef salad: sangat berair, seladanya mushy","food_m":0.978,"service":"Not Mentioned","service_ev":"","service_m":0.018,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.15,"price":"Negative","price_ev":"tidak worth it","price_m":0.501},{"id":"R01533","outlet":"Sofia At The Gunawarman","text":"Semua bagus Makanan, suasana, pelayanannya.","rating":5,"lang":"Indonesian","flag":false,"status":"Processed","food":"Positive","food_ev":"Semua bagus Makanan, suasana","food_m":0.92,"service":"Neutral","service_ev":"pelayanannya","service_m":0.871,"ambience":"Positive","ambience_ev":"Semua bagus Makanan, suasana","ambience_m":0.774,"price":"Not Mentioned","price_ev":"","price_m":0.003},{"id":"R01570","outlet":"Sofia At The Gunawarman","text":"For upscale restaurant I demand more at service. We kept asking for silverwear,napkins,even the server suggest gigantic portion for only the two of us. The food itself was good, we had mushroom soup,gigantic salad, marbled steak, and pasta.","rating":5,"lang":"English","flag":false,"status":"Processed","food":"Positive","food_ev":"The food itself was good","food_m":0.975,"service":"Neutral","service_ev":"We kept asking for silverwear,napkins,even the server suggest gigantic portion for only the two of us","service_m":0.659,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.126,"price":"Neutral","price_ev":"For upscale restaurant I demand more at service","price_m":0.647},{"id":"R00829","outlet":"Stalk Jakarta","text":"First time going there. Cocktails are good. The service is unpleasant. Was told there's a waitlist for a table and we could wait at the bar. There's no update about the waitlist. Ordered non-spicy XO noodles but came out spicy. When I ordered another dish the waiter didn't seem like he knows what to do. Left earlier than planned.","rating":2,"lang":"English","flag":true,"status":"Processed","food":"Positive","food_ev":"Cocktails are good | came out spicy | When I ordered another dish the waiter didn't seem like he knows what to do","food_m":0.988,"service":"Negative","service_ev":"The service is unpleasant | When I ordered another dish the waiter didn't seem like he knows what to do","service_m":1.0,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.247,"price":"Not Mentioned","price_ev":"","price_m":0.009},{"id":"R00874","outlet":"Stalk Jakarta","text":"Tempatnya punya ambience modern, classy, dan edgy yang bikin suasana nyaman. Cocok banget buat hangout malam, after office drinks, atau nongkrong bareng teman. Area barnya luas dan rapi, pilihan minuman juga beragam. Musiknya asik, live performance dan DJ set-nya bikin vibe makin hidup. Pelayanannya ramah dan responsif. Overall, Stalk Jakarta pas buat yang cari tempat nongkrong di SCBD.","rating":5,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Positive","food_ev":"rapi, pilihan minuman juga beragam","food_m":0.914,"service":"Positive","service_ev":"Pelayanannya ramah | Overall, Stalk Jakarta pas buat yang cari tempat nongkrong di SCBD","service_m":1.0,"ambience":"Positive","ambience_ev":"Tempatnya punya ambience modern, classy | edgy yang bikin suasana nyaman | Musiknya asik, live performance | DJ set-nya bikin vibe makin hidup","ambience_m":0.963,"price":"Not Mentioned","price_ev":"","price_m":0.029},{"id":"R00878","outlet":"Stalk Jakarta","text":"Bad service, karaoke room doesn’t work well","rating":1,"lang":"English","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.033,"service":"Negative","service_ev":"Bad service, karaoke room doesn’t work well","service_m":0.75,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.185,"price":"Not Mentioned","price_ev":"","price_m":0.0},{"id":"R00885","outlet":"Stalk Jakarta","text":"bar di scbd paling enak service good thank u fadillll","rating":5,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.181,"service":"Positive","service_ev":"bar di scbd paling enak service good thank u fadillll","service_m":0.9,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.198,"price":"Not Mentioned","price_ev":"","price_m":0.001},{"id":"R00889","outlet":"Stalk Jakarta","text":"bar nya asik banget, seru banyak anak muda. musiknya juga fun. waitressnya ramah namanya kak rachel lucuuu","rating":5,"lang":"Indonesian","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.031,"service":"Positive","service_ev":"waitressnya ramah namanya kak rachel lucuuu","service_m":1.0,"ambience":"Positive","ambience_ev":"bar nya asik banget, seru banyak anak muda","ambience_m":0.807,"price":"Not Mentioned","price_ev":"","price_m":0.001},{"id":"R00926","outlet":"Stalk Jakarta","text":"Great atmosphere and ambiance. Rachel is very friendly and made sure that we are comfortable. Great spot for hangouts and spending time with your friends and family!","rating":5,"lang":"English","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.039,"service":"Positive","service_ev":"Rachel is very friendly | spending time with your friends","service_m":0.892,"ambience":"Positive","ambience_ev":"Great atmosphere","ambience_m":0.967,"price":"Not Mentioned","price_ev":"","price_m":0.013},{"id":"R00935","outlet":"Stalk Jakarta","text":"very fun atmosphere, nice staffs esp kak rachel 🦋🌹❤️","rating":5,"lang":"English","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.01,"service":"Positive","service_ev":"very fun atmosphere, nice staffs esp kak rachel 🦋🌹❤️","service_m":0.996,"ambience":"Positive","ambience_ev":"very fun atmosphere, nice staffs esp kak rachel 🦋🌹❤️","ambience_m":0.911,"price":"Not Mentioned","price_ev":"","price_m":0.0},{"id":"R00956","outlet":"Stalk Jakarta","text":"The service was craazzyyy good, super friendly staff we laugh and giggle at eachother very humble and most definitely \"gaul\" hahahah the place is so cozyy to take a good cute ootd pic super worth to take a baddie pic with your friends","rating":5,"lang":"English","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.007,"service":"Positive","service_ev":"The service was craazzyyy good, super friendly staff we laugh","service_m":0.999,"ambience":"Positive","ambience_ev":"giggle at eachother very humble | most definitely \"gaul\" hahahah the place is so cozyy to take a good cute ootd pic super worth to take a baddie pic with your friends","ambience_m":0.819,"price":"Not Mentioned","price_ev":"","price_m":0.001},{"id":"R00963","outlet":"Stalk Jakarta","text":"Bar ter kece di SCBD,suasana nya seru sekali. Thankyou kak Rachel buat pelayanan nya yg sangat membantu❤️🙏🏻","rating":5,"lang":"Indonesian","flag":false,"status":"Processed","food":"Positive","food_ev":"Bar ter kece di SCBD,suasana nya seru sekali","food_m":0.475,"service":"Positive","service_ev":"Thankyou kak Rachel buat pelayanan nya yg sangat membantu❤️🙏🏻","service_m":0.998,"ambience":"Positive","ambience_ev":"Bar ter kece di SCBD,suasana nya seru sekali","ambience_m":0.968,"price":"Not Mentioned","price_ev":"","price_m":0.001},{"id":"R00970","outlet":"Stalk Jakarta","text":"Tempatnya bagus banget, pelayananya juga okee baik baik dan ramah❤️","rating":5,"lang":"Indonesian","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.023,"service":"Positive","service_ev":"pelayananya juga okee baik baik","service_m":1.0,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.179,"price":"Not Mentioned","price_ev":"","price_m":0.012},{"id":"R01209","outlet":"The Cocktail Club","text":"I would say that's literally my fav bar now, good vibe, the service is on point, drink is legit. but most importantly, the environment is really nice!","rating":5,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Positive","food_ev":"the service is on point, drink is legit","food_m":0.307,"service":"Positive","service_ev":"the service is on point, drink is legit","service_m":0.973,"ambience":"Positive","ambience_ev":"the service is on point, drink is legit | most importantly, the environment is really nice","ambience_m":0.997,"price":"Not Mentioned","price_ev":"","price_m":0.003},{"id":"R01212","outlet":"The Cocktail Club","text":"tempat ok, masih bisa buat ngobrol musiknya ga berlebihan kalau di tempat sebelah pasti ga dapet table tempat ini ok kl mau cari Bar untuk \"ngobrol\"","rating":5,"lang":"Indonesian","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.004,"service":"Not Mentioned","service_ev":"","service_m":0.051,"ambience":"Positive","ambience_ev":"tempat ok, masih bisa buat ngobrol musiknya ga berlebihan kalau di tempat sebelah pasti ga dapet table tempat ini ok kl mau cari Bar untuk \"ngobrol\"","ambience_m":0.506,"price":"Not Mentioned","price_ev":"","price_m":0.0},{"id":"R01216","outlet":"The Cocktail Club","text":"Suasana ok.. musik ok, yg saya tdk cocok dgn aturannya krn memang mereka bar cocktail..jadi kita duduk dibatasi cuma 2jam","rating":2,"lang":"Indonesian","flag":true,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.096,"service":"Not Mentioned","service_ev":"","service_m":0.029,"ambience":"Positive","ambience_ev":"Suasana ok","ambience_m":0.92,"price":"Not Mentioned","price_ev":"","price_m":0.001},{"id":"R01261","outlet":"The Cocktail Club","text":"i used to love the place the cocktails is okay but the service and the people who work here they just hate everyone not friendly at all!!! i always recommend all my friends to come here and hangout but what i got recently it just disappointments including the bartender and the waitress everyone just sucks here NOT RECOMMENDED 👎🏻👎🏻👎🏻","rating":1,"lang":"English","flag":false,"status":"Processed","food":"Neutral","food_ev":"i used to love the place the cocktails is okay","food_m":0.818,"service":"Negative","service_ev":"the people who work here they just hate everyone not friendly at all | what i got recently it just disappointments including the bartender | the waitress everyone just sucks here NOT RECOMMENDED 👎🏻👎🏻👎🏻","service_m":1.0,"ambience":"Neutral","ambience_ev":"i used to love the place the cocktails is okay | hangout","ambience_m":0.768,"price":"Not Mentioned","price_ev":"","price_m":0.009},{"id":"R01290","outlet":"The Cocktail Club","text":"really bad service untuk kategori \"Asia's 50 Best Bars\", bukan barista nya tapi staff-staff diluar & security man yang menangani customer mau masuk harus improve lagi skill komunikasi dan service ke calon customer. Thankyou","rating":1,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Negative","food_ev":"really bad service untuk kategori \"Asia's 50 Best Bars\", bukan barista nya","food_m":0.33,"service":"Negative","service_ev":"really bad service untuk kategori \"Asia's 50 Best Bars\", bukan barista nya","service_m":0.998,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.101,"price":"Not Mentioned","price_ev":"","price_m":0.022},{"id":"R01302","outlet":"The Cocktail Club","text":"Nice vibe. Bad service. Very dirty bathrooms","rating":2,"lang":"English","flag":true,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.019,"service":"Negative","service_ev":"Bad service","service_m":0.463,"ambience":"Positive","ambience_ev":"Nice vibe | Very dirty bathrooms","ambience_m":0.465,"price":"Not Mentioned","price_ev":"","price_m":0.004},{"id":"R01317","outlet":"The Cocktail Club","text":"Udah mesen minum 4x di bar ga dilayanin. Trash","rating":1,"lang":"Indonesian","flag":false,"status":"Processed","food":"Negative","food_ev":"Udah mesen minum 4x di bar ga dilayanin","food_m":0.777,"service":"Not Mentioned","service_ev":"","service_m":0.062,"ambience":"Negative","ambience_ev":"Udah mesen minum 4x di bar ga dilayanin","ambience_m":0.735,"price":"Not Mentioned","price_ev":"","price_m":0.006},{"id":"R01325","outlet":"The Cocktail Club","text":"A happening bar and cocktail joint with good music. The club was lively with many people and good loud music. Tried nice cocktails and was great. Definitely recommended. Only draw back but in all Indonesia they smoke inside the air conditioned place but it is cultural.","rating":4,"lang":"English","flag":true,"status":"Processed","food":"Positive","food_ev":"cocktail joint with good music | Tried nice cocktails","food_m":0.966,"service":"Not Mentioned","service_ev":"","service_m":0.084,"ambience":"Positive","ambience_ev":"A happening bar | cocktail joint with good music | The club was lively with many people | Tried nice cocktails","ambience_m":0.993,"price":"Not Mentioned","price_ev":"","price_m":0.019},{"id":"R01344","outlet":"The Cocktail Club","text":"Located inside Pierre on the second floor. I believe this is more of a lounge than a club. Indoor smoking. Not for me unfortunately.","rating":3,"lang":"English","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.073,"service":"Not Mentioned","service_ev":"","service_m":0.026,"ambience":"Negative","ambience_ev":"I believe this is more of a lounge than a club","ambience_m":0.993,"price":"Not Mentioned","price_ev":"","price_m":0.013},{"id":"R01380","outlet":"The Cocktail Club","text":"Great place with hip vides great service and some good cocktails","rating":5,"lang":"English","flag":false,"status":"Processed","food":"Positive","food_ev":"some good cocktails","food_m":0.958,"service":"Positive","service_ev":"Great place with hip vides great service","service_m":0.752,"ambience":"Positive","ambience_ev":"Great place with hip vides great service | some good cocktails","ambience_m":0.881,"price":"Not Mentioned","price_ev":"","price_m":0.004},{"id":"R00621","outlet":"Union Brasserie, Bakery & Bar","text":"The foods are okay. But please segregate the non smoking area with the smoking area. It’s useless to have them both without proper separation. I coughed all the time during my meal.","rating":4,"lang":"English","flag":true,"status":"Processed","food":"Positive","food_ev":"The foods are okay | I coughed all the time during my meal","food_m":0.881,"service":"Not Mentioned","service_ev":"","service_m":0.066,"ambience":"Neutral","ambience_ev":"please segregate the non smoking area with the smoking area","ambience_m":0.674,"price":"Not Mentioned","price_ev":"","price_m":0.017},{"id":"R00628","outlet":"Union Brasserie, Bakery & Bar","text":"Always crowded this branch at Plaza Senayan. Food and coffee is good. Sadly Ube Cake was not great! Cake tasted like a few days left over where the cream and cake were dry and hard","rating":3,"lang":"English","flag":true,"status":"Processed","food":"Negative","food_ev":"coffee is good | Sadly Ube Cake was not great | Cake tasted like a few days left over where the cream","food_m":0.992,"service":"Not Mentioned","service_ev":"","service_m":0.023,"ambience":"Neutral","ambience_ev":"Always crowded this branch at Plaza Senayan","ambience_m":0.631,"price":"Not Mentioned","price_ev":"","price_m":0.008},{"id":"R00654","outlet":"Union Brasserie, Bakery & Bar","text":"Sangat tidak menyenangkan ditengahndinner kami ,union Kasih tamu yang membawa dengan cerutu 2 orang di tengah tengah dalam situasi resto ramai, bau cerutu yang pekat langsung membuat mata saya pedih Dan meja kami jadi bau asap Dan pusing karena asap cerutu yang pekat Dan bau jadi akhirnya kami memutuskan untuk closed bill Dan membungkus makanan kami semua","rating":1,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Neutral","food_ev":"membungkus makanan kami semua","food_m":0.921,"service":"Negative","service_ev":"Sangat tidak menyenangkan ditengahndinner kami ,union Kasih tamu yang membawa dengan cerutu 2 orang di tengah tengah dalam situasi resto ramai, bau cerutu yang pekat langsung membuat mata saya pedih","service_m":0.691,"ambience":"Negative","ambience_ev":"Sangat tidak menyenangkan ditengahndinner kami ,union Kasih tamu yang membawa dengan cerutu 2 orang di tengah tengah dalam situasi resto ramai, bau cerutu yang pekat langsung membuat mata saya pedih | meja kami jadi bau asap | pusing karena asap cerutu yang pekat","ambience_m":0.919,"price":"Not Mentioned","price_ev":"","price_m":0.019},{"id":"R00658","outlet":"Union Brasserie, Bakery & Bar","text":"Makanan ga usah di raguin enak as always, tp pelayanannya lama, minta sekedar es batu aja lama, minta apapun rasanya lama. Tp overall oke banget 👌👌👌","rating":4,"lang":"Indonesian","flag":true,"status":"Processed","food":"Positive","food_ev":"Makanan ga usah di raguin enak as always | pelayanannya lama, minta sekedar es batu aja lama, minta apapun rasanya lama","food_m":0.954,"service":"Negative","service_ev":"pelayanannya lama, minta sekedar es batu aja lama, minta apapun rasanya lama","service_m":0.994,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.137,"price":"Not Mentioned","price_ev":"","price_m":0.003},{"id":"R00690","outlet":"Union Brasserie, Bakery & Bar","text":"Restoran kelas atas yg ada dj Jakarta dan pelayanan yg mantap dr mas bagass","rating":5,"lang":"Indonesian","flag":false,"status":"Processed","food":"Positive","food_ev":"Restoran kelas atas yg ada dj Jakarta","food_m":0.453,"service":"Positive","service_ev":"pelayanan yg mantap dr mas bagass","service_m":0.999,"ambience":"Positive","ambience_ev":"Restoran kelas atas yg ada dj Jakarta","ambience_m":0.328,"price":"Not Mentioned","price_ev":"","price_m":0.005},{"id":"R00713","outlet":"Union Brasserie, Bakery & Bar","text":"haduh gak banget kesini lg. staffnya gada yg ramah. ini security jg kita masuk dia sibuk main hp bahkan saat buka pintu. pastanya B aja. wooow bad experience banget.","rating":1,"lang":"Indonesian","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.016,"service":"Negative","service_ev":"staffnya gada yg ramah | ini security jg kita masuk dia sibuk main hp bahkan saat buka pintu","service_m":0.997,"ambience":"Not Mentioned","ambience_ev":"","ambience_m":0.249,"price":"Not Mentioned","price_ev":"","price_m":0.013},{"id":"R00751","outlet":"Union Brasserie, Bakery & Bar","text":"Yang di order out of stock baru bilang setelah ditanya 2 kali. Smoothies datengnya lama, setelah main course nya dateng. Straw smoothie diameter nya kecil, gak cocok & unpleasant. Cuma gede di hype nya aja, poor service & taste.","rating":2,"lang":"Mixed ID–EN","flag":false,"status":"Processed","food":"Negative","food_ev":"Straw smoothie diameter nya kecil, gak cocok & unpleasant","food_m":0.979,"service":"Negative","service_ev":"Cuma gede di hype nya aja, poor service & taste","service_m":0.37,"ambience":"Neutral","ambience_ev":"Smoothies datengnya lama, setelah main course nya dateng","ambience_m":0.327,"price":"Negative","price_ev":"Cuma gede di hype nya aja, poor service & taste","price_m":0.27},{"id":"R00753","outlet":"Union Brasserie, Bakery & Bar","text":"They sat a group of 19 people at a table for 8. They were incredibly loud and rude and disrupted all the guests in the area. Staff did nothing about it. They also didn't have enough waiters to serve anyone else","rating":2,"lang":"English","flag":false,"status":"Processed","food":"Not Mentioned","food_ev":"","food_m":0.089,"service":"Negative","service_ev":"Staff did nothing about it | They also didn't have enough waiters to serve anyone else","service_m":0.995,"ambience":"Neutral","ambience_ev":"They sat a group of 19 people at a table for 8 | They were incredibly loud","ambience_m":0.905,"price":"Not Mentioned","price_ev":"","price_m":0.007},{"id":"R00774","outlet":"Union Brasserie, Bakery & Bar","text":"Seru DJ dan musiknya Mas Pras is the man!! Ambience oke Truffle fries ok Cake raspberry vanilla cake dan red velvet juara Drinks ok Sop buntut baiknya di wadah mangkok cekung aja jadi lebih pas. Kuahnya menurut saya terlalu asin dan wortelnya kurang segar.","rating":4,"lang":"Mixed ID–EN","flag":true,"status":"Processed","food":"Negative","food_ev":"Kuahnya menurut saya terlalu asin | wortelnya kurang segar","food_m":0.979,"service":"Not Mentioned","service_ev":"","service_m":0.065,"ambience":"Negative","ambience_ev":"Kuahnya menurut saya terlalu asin","ambience_m":0.647,"price":"Not Mentioned","price_ev":"","price_m":0.003},{"id":"R00792","outlet":"Union Brasserie, Bakery & Bar","text":"Best meal I’ve had in Indonesia. The foie gras noodles were amazing. The smashed burger, salad, ox tail, dessert and even the coffee were all spectacular. Perfect service, temperature, atmosphere, and semi-open kitchen too. Highly recommend Union if you’re in Jakarta!","rating":5,"lang":"English","flag":false,"status":"Processed","food":"Positive","food_ev":"Best meal I’ve had in Indonesia | The foie gras noodles were amazing | even the coffee were all spectacular","food_m":0.973,"service":"Positive","service_ev":"Perfect service, temperature, atmosphere","service_m":0.445,"ambience":"Positive","ambience_ev":"even the coffee were all spectacular | Perfect service, temperature, atmosphere","ambience_m":0.87,"price":"Not Mentioned","price_ev":"","price_m":0.01}];
+const ASPECTS = ['food','service','ambience','price'];
+const TITLE = {food:'Food',service:'Service',ambience:'Ambience',price:'Price'};
+const LABELS = ['Positive','Negative','Neutral','Not Mentioned'];
+const VERSION = 'clause-two-stage-v4';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const pill = l => `<span class="pill ${l === 'Not Mentioned' ? 'NM' : esc(l)}">${esc(l === 'Not Mentioned' ? 'Not mentioned' : l)}</span>`;
+
+const state = { source: 'saved', session: null, charts: {} };
+const data = () => state.source === 'session' && state.session ? state.session : SAVED;
+
+/* ---------------- tabs ---------------- */
+function show(view){
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.view === view));
+  document.querySelectorAll('section.view').forEach(s => s.hidden = s.id !== 'view-' + view);
+  if (location.hash.slice(1) !== view) history.replaceState(null, '', '#' + view);
+  if (view === 'dashboard') renderDashboard();
+  // Start downloading the models as soon as someone opens a tab that needs them.
+  if ((view === 'single' || view === 'batch') && typeof loadModels === 'function') loadModels().catch(() => {});
+}
+document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+addEventListener('hashchange', () => { const v = location.hash.slice(1); if (['dashboard','single','batch','method'].includes(v)) show(v); });
+
+/* ---------------- dashboard ---------------- */
+function fillSelect(el, items, allLabel){
+  const cur = el.value;
+  el.innerHTML = (allLabel ? `<option value="">${allLabel}</option>` : '') + items.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+  if ([...el.options].some(o => o.value === cur)) el.value = cur;
+}
+function setupFilters(){
+  const d = data();
+  fillSelect($('#f-outlet'), [...new Set(d.map(r => r.outlet))].sort().map(o => [o, o]), 'Semua outlet');
+  fillSelect($('#f-lang'), [...new Set(d.map(r => r.lang))].sort().map(o => [o, o]), 'Semua bahasa');
+  fillSelect($('#f-rating'), [5,4,3,2,1].map(r => [r, '★'.repeat(r) + ` (${r})`]), 'Semua rating');
+  fillSelect($('#x-aspect'), ASPECTS.map(a => [a, TITLE[a]]));
+  fillSelect($('#f-outlet-aspect'), ASPECTS.map(a => [a, TITLE[a]]));
+  fillSelect($('#x-sent'), LABELS.map(l => [l, l]), 'Semua sentimen');
+}
+function filtered(){
+  const o = $('#f-outlet').value, l = $('#f-lang').value, r = $('#f-rating').value;
+  return data().filter(x => (!o || x.outlet === o) && (!l || x.lang === l) && (!r || String(x.rating) === r));
+}
+const colorOf = l => ({Positive:css('--pos'), Negative:css('--neg'), Neutral:css('--neu'), 'Not Mentioned':css('--nm')}[l]);
+function chartDefaults(){
+  Chart.defaults.font.family = css('--font-body');
+  Chart.defaults.color = css('--muted');
+  Chart.defaults.borderColor = css('--line');
+  Chart.defaults.plugins.legend.display = false;
+  Chart.defaults.maintainAspectRatio = false;
+  Chart.defaults.animation = matchMedia('(prefers-reduced-motion: reduce)').matches ? false : {duration: 350};
+}
+function draw(id, config){
+  state.charts[id]?.destroy();
+  state.charts[id] = new Chart(document.getElementById(id), config);
+}
+const processed = r => !r.status || String(r.status).startsWith('Processed');
+
+function renderDashboard(){
+  if (!window.Chart) return;
+  chartDefaults();
+  const d = filtered();
+  const all = data();
+  $('#source-note').innerHTML = state.source === 'session'
+    ? `<span>Sumber: hasil analisis live dalam sesi ini (${all.length} review).</span><button class="btn" id="back-saved" type="button">Kembali ke 80 review tersimpan</button>`
+    : `<span>Sumber: 80 review terkurasi · 10 per outlet · prediksi tersimpan dari model (bukan label manusia). Sampel demo tidak mewakili proporsi seluruh pelanggan.</span>`;
+  $('#back-saved')?.addEventListener('click', () => { state.source = 'saved'; setupFilters(); renderDashboard(); });
+
+  const rated = d.filter(r => r.rating != null);
+  const flagged = d.filter(r => r.flag).length;
+  const avg = rated.length ? (rated.reduce((s, r) => s + r.rating, 0) / rated.length).toFixed(2) : 'N/A';
+  $('#kpis').innerHTML = [
+    [d.length, 'Review'], [new Set(d.map(r => r.outlet)).size, 'Outlet'], [avg, 'Rata-rata rating'],
+    [d.filter(processed).length, 'Dianalisis'], [flagged, 'Perlu ditinjau (opini berlawanan)']
+  ].map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+
+  $('#legend-main').innerHTML = LABELS.map(l => `<span><i style="background:${colorOf(l)}"></i>${l}</span>`).join('');
+  const P = d.filter(processed);
+
+  // 1. stacked bar sentiment per aspect (horizontal, 100%)
+  draw('c-aspect', {type:'bar', data:{labels: ASPECTS.map(a => TITLE[a]), datasets: LABELS.map(l => ({
+      label: l, data: ASPECTS.map(a => P.filter(r => r[a] === l).length), backgroundColor: colorOf(l), borderRadius: 3, borderSkipped: false, maxBarThickness: 42 }))},
+    options:{indexAxis:'y', scales:{x:{stacked:true, title:{display:true, text:'Jumlah review'}, ticks:{precision:0}}, y:{stacked:true, grid:{display:false}}},
+      plugins:{tooltip:{callbacks:{label: c => `${c.dataset.label}: ${c.raw} review (${P.length ? Math.round(c.raw / P.length * 100) : 0}%)`}}}}});
+
+  // 2. heatmap
+  const outlets = [...new Set(d.map(r => r.outlet))].sort();
+  let h = `<div class="h">Outlet</div>` + ASPECTS.map(a => `<div class="h">${TITLE[a]}</div>`).join('');
+  for (const o of outlets){
+    h += `<div class="o" title="${esc(o)}">${esc(o)}</div>`;
+    for (const a of ASPECTS){
+      const rs = P.filter(r => r.outlet === o && r[a] !== 'Not Mentioned' && r[a]);
+      const pos = rs.filter(r => r[a] === 'Positive').length, neg = rs.filter(r => r[a] === 'Negative').length;
+      if (!rs.length){ h += `<div class="c" style="background:var(--sunk);color:var(--muted)">–<small>n=0</small></div>`; continue; }
+      const net = (pos - neg) / rs.length;
+      const col = net >= 0 ? 'var(--pos)' : 'var(--neg)';
+      const pct = Math.round(15 + Math.abs(net) * 60);
+      h += `<div class="c" title="${esc(o)} · ${TITLE[a]}: ${pos} positif, ${neg} negatif dari ${rs.length}" style="background:color-mix(in srgb, ${col} ${pct}%, var(--surface));color:${Math.abs(net) > .55 ? 'var(--surface)' : 'var(--fg)'}">${net > 0 ? '+' : ''}${net.toFixed(2)}<small>n=${rs.length}</small></div>`;
+    }
+  }
+  $('#heat').innerHTML = h;
+
+  // 3. rating by aspect sentiment
+  const avgR = (a, l) => { const rs = P.filter(r => r[a] === l && r.rating != null); return rs.length ? +(rs.reduce((s, r) => s + r.rating, 0) / rs.length).toFixed(2) : null; };
+  const cnt = (a, l) => P.filter(r => r[a] === l && r.rating != null).length;
+  draw('c-rating-aspect', {type:'bar', data:{labels: ASPECTS.map(a => TITLE[a]), datasets: ['Positive','Neutral','Negative'].map(l => ({
+      label: l, data: ASPECTS.map(a => avgR(a, l)), backgroundColor: colorOf(l), borderRadius: 3, maxBarThickness: 28 }))},
+    options:{scales:{y:{min:0, max:5, ticks:{stepSize:1}, title:{display:true, text:'Rata-rata bintang'}}, x:{grid:{display:false}}},
+      plugins:{legend:{display:true, position:'bottom', labels:{boxWidth:10, boxHeight:10}},
+        tooltip:{callbacks:{label: c => c.raw == null ? `${c.dataset.label}: tidak ada data` : `${c.dataset.label}: ★ ${c.raw} (n=${cnt(ASPECTS[c.dataIndex], c.dataset.label)})`}}}}});
+
+  // 4. per outlet for chosen aspect
+  const oa = $('#f-outlet-aspect').value || 'service';
+  $('#outlet-chart-sub').textContent = `Aspek ${TITLE[oa]} · jumlah review per label`;
+  draw('c-outlet', {type:'bar', data:{labels: outlets, datasets: ['Positive','Neutral','Negative'].map(l => ({
+      label: l, data: outlets.map(o => P.filter(r => r.outlet === o && r[oa] === l).length), backgroundColor: colorOf(l), borderRadius: 2, maxBarThickness: 22 }))},
+    options:{indexAxis:'y', scales:{x:{stacked:true, ticks:{precision:0}}, y:{stacked:true, grid:{display:false}, ticks:{callback(v){ const s = this.getLabelForValue(v); return s.length > 22 ? s.slice(0, 21) + '…' : s; }}}},
+      plugins:{legend:{display:true, position:'bottom', labels:{boxWidth:10, boxHeight:10}}}}});
+
+  // 5. language
+  const langs = [...new Set(d.map(r => r.lang))];
+  const langCol = [css('--accent'), css('--neu'), css('--pos'), css('--nm')];
+  draw('c-lang', {type:'doughnut', data:{labels: langs, datasets:[{data: langs.map(l => d.filter(r => r.lang === l).length), backgroundColor: langs.map((_, i) => langCol[i % 4]), borderColor: css('--surface'), borderWidth: 3}]},
+    options:{cutout:'62%', plugins:{legend:{display:true, position:'right', labels:{boxWidth:10, boxHeight:10}}}}});
+
+  // 6. rating distribution
+  draw('c-rating', {type:'bar', data:{labels:['★1','★2','★3','★4','★5'], datasets:[{data:[1,2,3,4,5].map(s => d.filter(r => r.rating === s).length),
+      backgroundColor:[css('--neg'), css('--neg'), css('--neu'), css('--pos'), css('--pos')], borderRadius: 4, maxBarThickness: 46}]},
+    options:{scales:{y:{ticks:{precision:0}, title:{display:true, text:'Jumlah review'}}, x:{grid:{display:false}}}}});
+
+  renderExplorer(d);
+}
+
+function renderExplorer(d){
+  const a = $('#x-aspect').value || 'food', s = $('#x-sent').value, f = $('#x-flag').value;
+  let rows = d.filter(r => r[a] && (!s || r[a] === s) && (f !== 'flag' || r.flag));
+  $('#explorer-title').textContent = `Review explorer · ${TITLE[a]}`;
+  $('#explorer-sub').textContent = `${rows.length} review. Kolom bukti khusus aspek ${TITLE[a]}, bukan sentimen keseluruhan review.`;
+  const hl = (text, ev) => {
+    let out = esc(text);
+    for (const part of String(ev || '').split(' | ').filter(p => p.length > 6)) {
+      const e = esc(part); const i = out.indexOf(e);
+      if (i >= 0) out = out.slice(0, i) + '<mark>' + e + '</mark>' + out.slice(i + e.length);
+    }
+    return out;
+  };
+  $('#explorer').innerHTML = `<thead><tr><th>Outlet</th><th>★</th><th>Review</th>${ASPECTS.map(x => `<th>${TITLE[x]}</th>`).join('')}<th>Bukti · ${TITLE[a]}</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(r => `<tr><td>${esc(r.outlet)}${r.flag ? '<div class="flag">⚑ perlu ditinjau</div>' : ''}</td><td class="mono">${r.rating ?? '–'}</td><td class="text">${hl(r.text, r[a + '_ev'])}<div class="small muted mono">${esc(r.id)} · ${esc(r.lang)}</div></td>${ASPECTS.map(x => `<td>${r[x] ? pill(r[x]) : '–'}</td>`).join('')}<td class="ev">${esc(r[a + '_ev']) || '–'}</td></tr>`).join('')
+      : `<tr><td colspan="8" class="muted">Tidak ada review yang cocok dengan filter.</td></tr>`) + '</tbody>';
+}
+['#f-outlet','#f-lang','#f-rating','#f-outlet-aspect'].forEach(s => $(s).addEventListener('change', renderDashboard));
+['#x-aspect','#x-sent','#x-flag'].forEach(s => $(s).addEventListener('change', () => renderExplorer(filtered())));
+$('#f-reset').addEventListener('click', () => { ['#f-outlet','#f-lang','#f-rating','#x-sent'].forEach(s => $(s).value = ''); $('#x-flag').value = 'all'; renderDashboard(); });
+$('#dl-filtered').addEventListener('click', () => downloadCSV(filtered(), 'tabletalk_filtered_results.csv'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => renderDashboard());
+
+/* ---------------- CSV export ---------------- */
+function toCSV(rows){
+  const cols = ['id','outlet','rating','lang','text', ...ASPECTS.flatMap(a => [a, a + '_ev', a + '_m']), 'flag','status'];
+  const names = {id:'review_id', rating:'review_rating', lang:'detected_language', text:'review_text', flag:'review_required', status:'processing_status'};
+  ASPECTS.forEach(a => { names[a] = a + '_sentiment'; names[a + '_ev'] = a + '_evidence'; names[a + '_m'] = a + '_mention_score'; });
+  const cell = v => { if (v == null) return ''; let s = String(v); if (/^\s*[=+\-@]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  return '﻿' + [cols.map(c => names[c] || c).join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\r\n');
+}
+function downloadCSV(rows, name){
+  const url = URL.createObjectURL(new Blob([toCSV(rows)], {type:'text/csv;charset=utf-8'}));
+  const a = Object.assign(document.createElement('a'), {href:url, download:name});
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ---------------- language (lightweight stand-in for Lingua) ---------------- */
+const ID_WORDS = new Set('yang dan di ini itu tidak enak banget makanannya pelayannya harganya nyaman ga gak nggak engga tapi tetapi tempatnya foodnya mahal murah pelayanan sangat juga sudah udah untuk dengan ada sama kurang lama bagus banyak buat bisa aja kok sih deh karena jadi lagi masih makanan minuman harga tempat suasana ramah saya kami kita mereka dari ke pada atau lebih paling cukup agak sekali sayang mantap recommended rekomendasi pesan pesen datang pelayan minumnya rasanya porsinya tempat nya lumayan kalau kalo belum pernah selalu hanya cuma aku bgt yg tdk utk dgn sy kak mas mba mbak'.split(' '));
+const EN_WORDS = new Set('the was were is are but service food staff price very and terrible good great place with this that it we they our for not have had nice friendly really would atmosphere of to in my you their there been be at on an a so too also just definitely amazing delicious excellent bad rude slow worth will again best love loved even music kinda tho cant can dont didnt no all ok okay'.split(' '));
+function detectLanguage(text){
+  const words = (text.toLowerCase().match(/[\p{L}\p{M}]+/gu) || []);
+  if (words.length < 3) return 'Unsupported/Unclear';
+  let id = 0, en = 0;
+  for (const w of words){ if (ID_WORDS.has(w)) id++; if (EN_WORDS.has(w)) en++; }
+  // Too few Indonesian/English cue words (e.g. French with one loanword) -> skip, like Lingua's low confidence.
+  if (id + en < 2 || (id + en) / words.length < 0.15) return 'Unsupported/Unclear';
+  if (id >= 2 && en >= 2) return 'Mixed ID–EN';
+  return id > en ? 'Indonesian' : 'English';
+}
+const cleanText = v => String(v ?? '').normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu, c => /\s/.test(c) ? c : '').replace(/\s+/g, ' ').trim();
+
+/* ---------------- model (transformers.js) ---------------- */
+const NLI_ID = 'Horizon-Labs/multilingual-zeroshot-small';
+const SENT_ID = 'Horizon-Labs/multilingual-sentiment-small';
+const MENTION_TOPICS = {
+  food: ['food and drinks'],
+  service: ['staff and customer service'],
+  ambience: ['atmosphere and surroundings', 'comfort of the place', 'smoking', 'cigarette smoke', 'noise levels'],
+  price: ['prices'],
+};
+const FLAT_TOPICS = Object.values(MENTION_TOPICS).flat();
+let modelPromise = null;
+const modelUI = { state: 'idle', pct: 0, msg: '' };
+
+function renderModelStatus(){
+  for (const el of [$('#model-status-single'), $('#model-status-batch')]){
+    if (modelUI.state === 'ready'){ el.innerHTML = `<div class="row"><b>Model siap.</b><span class="small muted">Dua model ONNX terkuantisasi berjalan lokal di browser (${esc(modelUI.msg)}).</span></div>`; continue; }
+    if (modelUI.state === 'loading'){ el.innerHTML = `<div class="row"><b>Mengunduh model…</b><span class="small muted mono">${modelUI.pct.toFixed(0)}% · ${esc(modelUI.msg)}</span></div><div class="progress"><i style="width:${modelUI.pct}%"></i></div>`; continue; }
+    if (modelUI.state === 'error'){ el.innerHTML = `<div class="notice error"><b>Model gagal dimuat.</b> ${esc(modelUI.msg)} Coba muat ulang halaman di Chrome/Edge versi terbaru dengan koneksi stabil.</div>`; continue; }
+    el.innerHTML = `<div class="row"><b>Model belum dimuat.</b><span class="small muted">Unduhan pertama ±380 MB (dua model), lalu tersimpan di cache browser. Pakai Wi-Fi.</span><button class="btn" type="button" data-load>Muat model sekarang</button></div>`;
+    el.querySelector('[data-load]').addEventListener('click', () => loadModels().catch(() => {}));
+  }
+}
+function loadModels(){
+  if (modelPromise) return modelPromise;
+  modelUI.state = 'loading'; renderModelStatus();
+  const files = {};
+  const progress = p => {
+    if (p.status === 'progress' && p.total){ files[p.name + p.file] = [p.loaded, p.total]; }
+    if (p.status === 'done' && files[p.name + p.file]) files[p.name + p.file][0] = files[p.name + p.file][1];
+    const v = Object.values(files); const L = v.reduce((s, x) => s + x[0], 0), T = v.reduce((s, x) => s + x[1], 0);
+    modelUI.pct = T ? Math.min(99, L / T * 100 * (v.length >= 2 ? 1 : .5)) : 0;
+    modelUI.msg = `${(L / 1e6).toFixed(0)} / ${(T / 1e6).toFixed(0)} MB`;
+    renderModelStatus();
+  };
+  const t0 = performance.now();
+  modelPromise = (async () => {
+    const T = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1');
+    // Models are served from this site (/models/…): the Horizon-Labs revisions listed in
+    // reports/model_manifest.json, with MatMul weights stored as fp16 (compute stays fp32).
+    // That cuts the download from ~600 MB to ~380 MB and gave 320/320 identical labels on the 80 demo reviews.
+    T.env.allowLocalModels = true;
+    T.env.allowRemoteModels = false;
+    T.env.localModelPath = new URL('models/', location.href).pathname;
+    T.env.useBrowserCache = true;
+    // Run ONNX Runtime in a web worker so the page stays responsive during inference.
+    T.env.backends.onnx.wasm.proxy = true;
+    T.env.backends.onnx.wasm.numThreads = crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+    // Weights are split into two external-data files (Vercel allows at most 100 MB per file).
+    const opts = {dtype: 'q8', device: 'wasm', use_external_data_format: 2, progress_callback: progress};
+    const [nliTok, nli, sentTok, sent] = await Promise.all([
+      T.AutoTokenizer.from_pretrained(NLI_ID), T.AutoModelForSequenceClassification.from_pretrained(NLI_ID, opts),
+      T.AutoTokenizer.from_pretrained(SENT_ID), T.AutoModelForSequenceClassification.from_pretrained(SENT_ID, opts),
+    ]);
+    modelUI.msg = 'menyiapkan…'; renderModelStatus();
+    // Warm-up: the first run of a fresh session is slow; do it now instead of on the user's first review.
+    await Promise.all([nli(nliTok([' warm up'], {text_pair: [' This text discusses prices.'], padding: true})), sent(sentTok([' warm up'], {padding: true}))]);
+    modelUI.state = 'ready'; modelUI.msg = `wasm · ${crossOriginIsolated ? 'multi-thread' : 'single-thread'} · ${((performance.now() - t0) / 1000).toFixed(0)} detik`; renderModelStatus();
+    return {nliTok, nli, sentTok, sent};
+  })().catch(e => { console.error(e); modelPromise = null; modelUI.state = 'error'; modelUI.msg = String(e?.message || e); renderModelStatus(); throw e; });
+  return modelPromise;
+}
+function softmaxRows(t){
+  const [n, k] = t.dims, d = t.data, out = [];
+  for (let i = 0; i < n; i++){
+    const row = Array.from(d.slice(i * k, i * k + k)); const m = Math.max(...row);
+    const e = row.map(x => Math.exp(x - m)); const s = e.reduce((a, b) => a + b, 0); out.push(e.map(x => x / s));
+  }
+  return out;
+}
+// transformers.js skips the SentencePiece "▁" prefix on the first word that the Python
+// tokenizer adds; a leading space reproduces the Python token ids exactly.
+const sp = s => ' ' + s;
+async function probs(tok, model, texts, pairs){
+  const out = [];
+  for (let i = 0; i < texts.length; i += 16){
+    const opts = {padding: true, truncation: true, max_length: 448};
+    if (pairs) opts.text_pair = pairs.slice(i, i + 16).map(sp);
+    const inputs = tok(texts.slice(i, i + 16).map(sp), opts);
+    const {logits} = await model(inputs);
+    out.push(...softmaxRows(logits));
+  }
+  return out;
+}
+const argmax = a => a.indexOf(Math.max(...a));
+const stripEdge = s => s.replace(/^[ ,]+|[ ,]+$/g, '');
+const CLAUSE_RE = /[;.!?\n]+|\b(?:but|however|although|and|tetapi|tapi|namun|dan)\b|,(?=\s*(?:I\b|we\b|they\b|the staff|the service|pelayan|harga|tempat|makan))/i;
+
+async function predict(raw){
+  const M = await loadModels();
+  let text = cleanText(raw);
+  const lang = detectLanguage(text);
+  const base = {lang, model_version: VERSION};
+  if (text.split(/\s+/).filter(Boolean).length < 3) return {...base, status: 'Skipped: fewer than 3 words'};
+  if (lang === 'Unsupported/Unclear') return {...base, status: 'Skipped: language unsupported or uncertain'};
+  const normalized = text.replace(/\b(?:tp|tpi)\b/gi, 'tapi');
+  base.normalization = normalized !== text ? 'tp/tpi expanded to tapi' : 'None';
+  text = normalized;
+  const ids = M.nliTok.encode(sp(text), {add_special_tokens: false});
+  const truncated = ids.length > 350;
+  if (truncated) text = M.nliTok.decode(ids.slice(0, 350), {skip_special_tokens: true}).trim();
+  let clauses = text.split(CLAUSE_RE).filter(c => c != null).map(stripEdge).filter(c => c.length >= 4);
+  if (!clauses.length) clauses = [text];
+  const limited = clauses.length > 16;
+  clauses = clauses.slice(0, 16);
+  const premises = [], hyps = [];
+  for (const c of clauses) for (const t of FLAT_TOPICS){ premises.push(c); hyps.push(`This text discusses ${t}.`); }
+  const nliP = await probs(M.nliTok, M.nli, premises, hyps);
+  const mentions = clauses.map((_, j) => {
+    let off = 0; return Object.values(MENTION_TOPICS).map(ts => { const v = Math.max(...ts.map((_, k) => nliP[j * FLAT_TOPICS.length + off + k][1])); off += ts.length; return v; });
+  });
+  const sent = await probs(M.sentTok, M.sent, clauses);
+  let flag = false;
+  ASPECTS.forEach((a, i) => {
+    const sel = clauses.map((_, j) => j).filter(j => mentions[j][i] >= .25);
+    base[a + '_m'] = +Math.max(...mentions.map(m => m[i])).toFixed(4);
+    if (!sel.length){ base[a] = 'Not Mentioned'; base[a + '_ev'] = ''; return; }
+    const op = sel.filter(j => argmax(sent[j]) !== 1 && Math.max(...sent[j]) >= .6);
+    const scored = op.length ? op : sel;
+    const w = scored.map(j => mentions[j][i]), W = w.reduce((s, x) => s + x, 0);
+    const avg = [0, 1, 2].map(k => scored.reduce((s, j, n) => s + sent[j][k] * w[n], 0) / W);
+    base[a] = ['Negative', 'Neutral', 'Positive'][argmax(avg)];
+    base[a + '_score'] = +Math.max(...avg).toFixed(4);
+    base[a + '_ev'] = scored.map(j => clauses[j]).join(' | ');
+    const polar = new Set(sel.filter(j => Math.max(...sent[j]) >= .5).map(j => argmax(sent[j])));
+    if (polar.has(0) && polar.has(2)) flag = true;
+  });
+  base.flag = flag;
+  base.clauses = clauses.map((c, j) => ({c, m: mentions[j], s: sent[j]}));
+  base.status = 'Processed' + (truncated ? ' (first 350 tokens)' : '') + (limited ? ' (first 16 clauses)' : '');
+  return base;
+}
+
+/* ---------------- single review ---------------- */
+const EXAMPLES = {
+  'Indonesia': 'Makanannya enak dan tempatnya nyaman, tetapi pelayannya lama dan harganya mahal.',
+  'English': 'The food was excellent, but the staff were rude and the place was overpriced.',
+  'Campuran': 'Foodnya enak banget, but the service was terrible.',
+  'Kasus R00381': 'Tempat bagus tp sayang pelayanannya payah',
+};
+$('#examples').innerHTML = Object.keys(EXAMPLES).map(k => `<button class="btn" type="button" data-ex="${esc(k)}">${esc(k)}</button>`).join('');
+$('#examples').addEventListener('click', e => { const k = e.target.closest('[data-ex]')?.dataset.ex; if (k) $('#single-text').value = EXAMPLES[k]; });
+$('#single-text').value = EXAMPLES['Indonesia'];
+$('#single-run').addEventListener('click', async () => {
+  const text = $('#single-text').value;
+  const box = $('#single-result');
+  if ((text.trim().match(/[\p{L}\p{M}]+/gu) || []).length < 3){ box.innerHTML = `<div class="notice">Masukkan minimal tiga kata agar review cukup informatif.</div>`; return; }
+  const btn = $('#single-run'); btn.disabled = true; btn.textContent = modelUI.state === 'ready' ? 'Menganalisis…' : 'Memuat model…';
+  try {
+    const t0 = performance.now();
+    const r = await predict(text);
+    $('#single-meta').textContent = `Bahasa: ${r.lang} · ${r.status} · ${((performance.now() - t0) / 1000).toFixed(1)} detik`;
+    if (!r.status.startsWith('Processed')){ box.innerHTML = `<div class="notice">${esc(r.status)}</div>`; return; }
+    box.innerHTML = `<div class="aspect-cards">${ASPECTS.map(a => `<div class="acard ${r[a] === 'Not Mentioned' ? '' : r[a]}"><span class="name">${TITLE[a]}</span><span class="lab">${esc(r[a])}</span>
+        <div class="meter" title="Skor deteksi aspek ${r[a + '_m']}"><i style="width:${Math.round(r[a + '_m'] * 100)}%"></i></div>
+        <span class="small muted mono">mention ${r[a + '_m'].toFixed(2)}${r[a + '_score'] ? ' · sentimen ' + r[a + '_score'].toFixed(2) : ''}</span>
+        <span class="ev">${esc(r[a + '_ev']) || 'Tidak ada klausa yang membahas aspek ini.'}</span></div>`).join('')}</div>
+      ${r.flag ? `<div class="notice">Ada indikasi opini berlawanan dalam aspek yang sama. Periksa teks dan label agregat.</div>` : ''}
+      <p class="small muted">Neutral: disebut tanpa opini jelas. Not Mentioned: aspek tidak dibahas. Skor model bukan jaminan akurasi.</p>
+      <details class="panel"><summary style="cursor:pointer"><b>Diagnostik per klausa</b></summary>
+        <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Klausa</th>${ASPECTS.map(a => `<th>${TITLE[a]}</th>`).join('')}<th>Neg / Neu / Pos</th></tr></thead><tbody>
+        ${r.clauses.map(x => `<tr><td>${esc(x.c)}</td>${x.m.map(v => `<td class="mono" style="${v >= .25 ? 'font-weight:600;color:var(--accent)' : 'color:var(--muted)'}">${v.toFixed(2)}</td>`).join('')}<td class="mono">${x.s.map(v => v.toFixed(2)).join(' / ')}</td></tr>`).join('')}
+        </tbody></table></div><p class="small muted" style="margin-top:8px">Angka tebal = lolos ambang 0,25. Normalisasi: ${esc(r.normalization)}.</p></details>`;
+  } catch (e) {
+    box.innerHTML = `<div class="notice error">Analisis gagal: ${esc(e?.message || e)}</div>`;
+  } finally { btn.disabled = false; btn.textContent = 'Analyze review'; }
+});
+
+/* ---------------- batch ---------------- */
+let uploaded = null, batchResult = null;
+const batchSrc = () => document.querySelector('input[name=bsrc]:checked').value;
+function batchInput(){
+  if (batchSrc() === 'demo') return SAVED.map(r => ({id: r.id, outlet: r.outlet, rating: r.rating, text: r.text}));
+  if (!uploaded) return [];
+  const tc = $('#col-text').value, oc = $('#col-outlet').value, rc = $('#col-rating').value;
+  const seen = new Set(), out = [];
+  uploaded.forEach((row, i) => {
+    const text = cleanText(row[tc]);
+    if ((text.match(/[\p{L}\p{M}]+/gu) || []).length < 3) return;
+    const key = text.toLowerCase(); if (seen.has(key)) return; seen.add(key);
+    const rating = rc ? Number(row[rc]) : NaN;
+    out.push({id: 'R' + String(i + 1).padStart(5, '0'), outlet: oc ? String(row[oc] ?? 'Unknown') || 'Unknown' : 'Unknown', rating: rating >= 1 && rating <= 5 ? rating : null, text});
+  });
+  return out;
+}
+function updateBatchInfo(reset){
+  $('#upload-box').hidden = batchSrc() !== 'upload';
+  const rows = batchInput();
+  const lim = $('#batch-limit'); lim.max = Math.max(1, Math.min(300, rows.length));
+  if (reset || +lim.value > +lim.max) lim.value = Math.min(batchSrc() === 'demo' ? 10 : 30, +lim.max);
+  $('#batch-info').textContent = batchSrc() === 'demo'
+    ? `80 review demo tersedia. Mulai dari 5–10 review; satu review butuh beberapa detik di browser.`
+    : uploaded ? `${rows.length} review dipertahankan dari ${uploaded.length} baris (duplikat atau kurang dari 3 kata dilewati).` : 'Pilih file CSV (maksimal 10 MB).';
+  $('#batch-run').disabled = !rows.length;
+}
+document.querySelectorAll('input[name=bsrc]').forEach(r => r.addEventListener('change', () => updateBatchInfo(true)));
+['#col-text','#col-outlet','#col-rating'].forEach(s => $(s).addEventListener('change', () => updateBatchInfo(true)));
+$('#csv-file').addEventListener('change', e => {
+  const file = e.target.files[0]; if (!file) return;
+  if (file.size > 10e6){ $('#batch-info').textContent = 'File maksimal 10 MB.'; return; }
+  Papa.parse(file, {header: true, skipEmptyLines: true, complete: res => {
+    uploaded = res.data.slice(0, 10000);
+    const cols = res.meta.fields || [];
+    if (!uploaded.length || !cols.length){ $('#batch-info').textContent = 'CSV tidak memiliki header atau baris review.'; uploaded = null; return; }
+    const guess = (...names) => cols.find(c => names.includes(c.toLowerCase())) || '';
+    fillSelect($('#col-text'), cols.map(c => [c, c])); $('#col-text').value = guess('review_text', 'review', 'text', 'ulasan', 'komentar') || cols[0];
+    fillSelect($('#col-outlet'), cols.map(c => [c, c]), '(Tidak ada)'); $('#col-outlet').value = guess('outlet', 'name', 'restaurant', 'restoran', 'resto', 'cabang');
+    fillSelect($('#col-rating'), cols.map(c => [c, c]), '(Tidak ada)'); $('#col-rating').value = guess('review_rating', 'rating', 'stars', 'bintang', 'nilai');
+    $('#col-pickers').hidden = false; updateBatchInfo(true);
+  }, error: () => { $('#batch-info').textContent = 'CSV tidak terbaca. Periksa delimiter dan tanda kutip.'; }});
+});
+$('#batch-run').addEventListener('click', async () => {
+  const rows = batchInput().slice(0, +$('#batch-limit').value);
+  const btn = $('#batch-run'); btn.disabled = true;
+  const bar = $('#batch-progress'); bar.hidden = false; const fill = bar.querySelector('i'); fill.style.width = '0';
+  try {
+    $('#batch-status').textContent = modelUI.state === 'ready' ? '' : 'Memuat model…';
+    await loadModels();
+    const out = []; const t0 = performance.now();
+    for (let i = 0; i < rows.length; i++){
+      $('#batch-status').textContent = `Menganalisis review ${i + 1} dari ${rows.length}…`;
+      const p = await predict(rows[i].text); delete p.clauses;
+      out.push({...rows[i], ...p});
+      fill.style.width = ((i + 1) / rows.length * 100) + '%';
+    }
+    batchResult = out;
+    $('#batch-status').textContent = `${out.length} review selesai dalam ${((performance.now() - t0) / 1000).toFixed(1)} detik.`;
+    $('#batch-table-wrap').hidden = false;
+    $('#batch-table').innerHTML = `<thead><tr><th>ID</th><th>Outlet</th><th>Review</th><th>Bahasa</th>${ASPECTS.map(a => `<th>${TITLE[a]}</th>`).join('')}<th>Status</th></tr></thead><tbody>` +
+      out.map(r => `<tr><td class="mono">${esc(r.id)}</td><td>${esc(r.outlet)}${r.flag ? '<div class="flag">⚑ perlu ditinjau</div>' : ''}</td><td class="text">${esc(r.text)}</td><td class="small">${esc(r.lang)}</td>${ASPECTS.map(a => `<td>${r[a] ? pill(r[a]) : '–'}</td>`).join('')}<td class="small muted">${esc(r.status)}</td></tr>`).join('') + '</tbody>';
+    $('#batch-dl').disabled = false; $('#batch-dash').disabled = false;
+  } catch (e) {
+    $('#batch-status').textContent = 'Analisis gagal: ' + (e?.message || e);
+  } finally { btn.disabled = false; bar.hidden = true; }
+});
+$('#batch-dl').addEventListener('click', () => batchResult && downloadCSV(batchResult, 'tabletalk_absa_results.csv'));
+$('#batch-dash').addEventListener('click', () => { if (!batchResult) return; state.session = batchResult; state.source = 'session'; setupFilters(); show('dashboard'); });
+
+/* ---------------- boot ---------------- */
+setupFilters();
+renderModelStatus();
+updateBatchInfo(true);
+const start = location.hash.slice(1);
+show(['dashboard','single','batch','method'].includes(start) ? start : 'dashboard');
+</script>
+</body>
+</html>

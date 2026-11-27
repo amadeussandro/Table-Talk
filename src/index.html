@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TableTalk · Group 3</title>
+<meta name="description" content="Analisis sentimen review restoran per aspek: Food, Service, Ambience, Price. Indonesia, English, campuran.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky top bar with four workspaces; dashboard = summary strip, then charts in a 2-col grid, then explorer table. */
+:root{
+  --bg:#F5F8F5; --surface:#FFFFFF; --sunk:#EAF0EB; --line:#D7E2DA;
+  --fg:#16211B; --muted:#5B6B61; --accent:#2F6B4C; --accent-fg:#FFFFFF;
+  --pos:#387957; --neg:#C9584F; --neu:#B08F45; --nm:#BFCAC5;
+  --font-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body:"Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1411; --surface:#151D18; --sunk:#1B2620; --line:#2A3830;
+  --fg:#E4ECE6; --muted:#97A89D; --accent:#6CC294; --accent-fg:#0B140F;
+  --pos:#5DB585; --neg:#E57D73; --neu:#D2B064; --nm:#4A5751; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1411; --surface:#151D18; --sunk:#1B2620; --line:#2A3830;
+  --fg:#E4ECE6; --muted:#97A89D; --accent:#6CC294; --accent-fg:#0B140F;
+  --pos:#5DB585; --neg:#E57D73; --neu:#D2B064; --nm:#4A5751; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--font-body);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0;letter-spacing:-.02em}
+h1{font-size:clamp(1.9rem,4vw,2.8rem);line-height:1.08;font-weight:700}
+h2{font-size:1.25rem;font-weight:700}
+h3{font-size:1rem;font-weight:600}
+p{margin:0}
+a{color:var(--accent)}
+.wrap{max-width:1280px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.eyebrow{font:500 .72rem/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* top bar */
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:20px;min-height:60px;flex-wrap:wrap;padding-block:8px}
+.brand{display:flex;align-items:center;gap:10px;font:700 1.15rem var(--font-display);letter-spacing:-.02em}
+.brand svg{flex:none}
+.brand small{font:500 .68rem var(--font-mono);letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+nav.tabs{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav.tabs button{font:500 .9rem var(--font-body);color:var(--muted);background:none;border:0;padding:8px 12px;border-radius:8px;cursor:pointer}
+nav.tabs button:hover{color:var(--fg);background:var(--sunk)}
+nav.tabs button[aria-selected="true"]{color:var(--accent-fg);background:var(--accent)}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+main{padding-block:28px 64px}
+section.view{display:grid;gap:22px}
+.hero{display:grid;gap:10px;max-width:760px}
+.hero p{color:var(--muted);font-size:1.02rem}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;min-width:0}
+.panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.panel-head p{font-size:.85rem;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media (max-width:860px){.grid2{grid-template-columns:1fr}}
+
+/* filters */
+.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+.field{display:grid;gap:4px;min-width:0}
+.field label{font:500 .72rem var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+select,input[type=number],input[type=file],textarea{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-width:100%}
+textarea{width:100%;resize:vertical;min-height:120px;line-height:1.5}
+.btn{font:600 .9rem var(--font-body);border-radius:8px;padding:9px 16px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+.btn:hover{background:var(--sunk)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.source-note{font-size:.85rem;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* KPI strip */
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.kpi{padding:14px 16px;border-left:1px solid var(--line);min-width:0}
+.kpi:first-child{border-left:0}
+.kpi .v{font:700 1.7rem/1.1 var(--font-display);font-variant-numeric:tabular-nums}
+.kpi .l{font-size:.8rem;color:var(--muted)}
+@media (max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{border-left:0;border-top:1px solid var(--line)}.kpi:nth-child(-n+2){border-top:0}.kpi:nth-child(even){border-left:1px solid var(--line)}}
+
+.chart-box{position:relative;height:280px}
+.chart-box.tall{height:330px}
+
+/* legend */
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+/* heatmap */
+.heat{display:grid;grid-template-columns:minmax(120px,1.6fr) repeat(4,minmax(58px,1fr));gap:3px;font-size:.82rem;min-width:440px}
+.heat .h{font:500 .7rem var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:4px 6px;text-align:center}
+.heat .h:first-child{text-align:left}
+.heat .o{padding:8px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.heat .c{border-radius:6px;padding:8px 4px;text-align:center;font-family:var(--font-mono);font-variant-numeric:tabular-nums;line-height:1.2}
+.heat .c small{display:block;font-size:.66rem;opacity:.8}
+.scroll-x{overflow-x:auto}
+
+/* pills */
+.pill{display:inline-block;font:500 .74rem/1 var(--font-body);padding:4px 8px;border-radius:999px;white-space:nowrap;border:1px solid transparent}
+.pill.Positive{background:color-mix(in srgb,var(--pos) 18%,transparent);color:var(--pos);border-color:color-mix(in srgb,var(--pos) 35%,transparent)}
+.pill.Negative{background:color-mix(in srgb,var(--neg) 16%,transparent);color:var(--neg);border-color:color-mix(in srgb,var(--neg) 35%,transparent)}
+.pill.Neutral{background:color-mix(in srgb,var(--neu) 16%,transparent);color:var(--neu);border-color:color-mix(in srgb,var(--neu) 35%,transparent)}
+.pill.NM{background:transparent;color:var(--muted);border-color:var(--line)}
+.flag{font:500 .7rem var(--font-mono);color:var(--neu);letter-spacing:.04em}
+
+/* table */
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r)}
+table{border-collapse:collapse;width:100%;font-size:.86rem}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 .7rem var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--sunk);position:sticky;top:0}
+tr:last-child td{border-bottom:0}
+td.text{min-width:280px;max-width:520px}
+td.ev{min-width:200px;max-width:340px;color:var(--muted);font-size:.82rem}
+mark{background:color-mix(in srgb,var(--accent) 22%,transparent);color:inherit;border-radius:3px;padding:0 2px}
+
+/* single review */
+.examples{display:flex;gap:8px;flex-wrap:wrap}
+.aspect-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.aspect-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.acard{border:1px solid var(--line);border-radius:var(--r);padding:14px;display:grid;gap:8px;align-content:start;background:var(--surface);border-top:4px solid var(--nm);min-width:0}
+.acard.Positive{border-top-color:var(--pos)} .acard.Negative{border-top-color:var(--neg)} .acard.Neutral{border-top-color:var(--neu)}
+.acard .name{font:500 .72rem var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.acard .lab{font:700 1.25rem var(--font-display)}
+.acard .ev{font-size:.84rem;color:var(--muted);overflow-wrap:anywhere}
+.meter{height:6px;background:var(--sunk);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent)}
+.model-status{display:grid;gap:8px;padding:14px;border:1px dashed var(--line);border-radius:var(--r);background:var(--sunk)}
+.progress{height:8px;background:var(--surface);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.notice{padding:12px 14px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--neu) 45%,transparent);background:color-mix(in srgb,var(--neu) 10%,transparent);font-size:.88rem}
+.error{border-color:color-mix(in srgb,var(--neg) 45%,transparent);background:color-mix(in srgb,var(--neg) 10%,transparent)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+
+/* methodology */
+.prose{max-width:72ch;display:grid;gap:12px}
+.prose ul{margin:0;padding-left:1.2em;display:grid;gap:6px}
+.pipeline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.85rem}
+.pipeline span{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 10px}
+.pipeline b{color:var(--muted);font-weight:400}
+.status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.status-grid{grid-template-columns:1fr}}
+footer{border-top:1px solid var(--line);padding-block:18px;font-size:.8rem;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="7" fill="var(--accent)"/><path d="M7 9h12M7 13h8M7 17h10" stroke="var(--accent-fg)" stroke-width="2" stroke-linecap="round"/></svg>
+      <div>TableTalk<br><small>Group 3 · Restaurant intelligence</small></div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Workspace">
+      <button role="tab" data-view="dashboard" aria-selected="true">Dashboard</button>
+      <button role="tab" data-view="single" aria-selected="false">Single Review</button>
+      <button role="tab" data-view="batch" aria-selected="false">CSV Analysis</button>
+      <button role="tab" data-view="method" aria-selected="false">Metodologi</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- DASHBOARD -->
+<section class="view" id="view-dashboard">
+  <div class="hero">
+    <span class="eyebrow">Multilingual aspect sentiment analysis</span>
+    <h1>Every review tells more than one story.</h1>
+    <p>Temukan apa yang pelanggan sukai, dan bagian pengalaman yang perlu diperbaiki: Food, Service, Ambience, Price.</p>
+  </div>
+
+  <div class="panel">
+    <div class="filters">
+      <div class="field"><label for="f-outlet">Outlet</label><select id="f-outlet"></select></div>
+      <div class="field"><label for="f-lang">Bahasa</label><select id="f-lang"></select></div>
+      <div class="field"><label for="f-rating">Rating</label><select id="f-rating"></select></div>
+      <button class="btn" id="f-reset" type="button">Reset filter</button>
+      <button class="btn" id="dl-filtered" type="button">Download CSV</button>
+    </div>
+    <p class="source-note" id="source-note" style="margin-top:12px"></p>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-head"><h2>Sentimen per aspek</h2><p>Satu review bisa masuk ke beberapa aspek</p></div>
+      <div class="legend" id="legend-main"></div>
+      <div class="chart-box" style="margin-top:8px"><canvas id="c-aspect" aria-label="Sentimen per aspek"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Peta outlet × aspek</h2><p>Skor bersih = (positif − negatif) / disebut</p></div>
+      <div class="scroll-x"><div class="heat" id="heat"></div></div>
+      <p class="small muted" style="margin-top:10px">n = jumlah review yang membahas aspek tersebut. Sel abu-abu: tidak ada review yang membahas.</p>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-head"><h2>Rating vs sentimen aspek</h2><p>Rata-rata bintang review menurut label aspek</p></div>
+      <div class="chart-box"><canvas id="c-rating-aspect" aria-label="Rata-rata rating menurut sentimen aspek"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Keluhan &amp; pujian per outlet</h2><p id="outlet-chart-sub"></p></div>
+      <div class="field" style="margin-bottom:8px;max-width:220px"><label for="f-outlet-aspect">Aspek</label><select id="f-outlet-aspect"></select></div>
+      <div class="chart-box"><canvas id="c-outlet" aria-label="Sentimen per outlet untuk satu aspek"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-head"><h2>Komposisi bahasa</h2><p>Estimasi otomatis, bukan label manusia</p></div>
+      <div class="chart-box"><canvas id="c-lang" aria-label="Komposisi bahasa"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Distribusi rating</h2><p>Bintang 1–5 dari sumber review</p></div>
+      <div class="chart-box"><canvas id="c-rating" aria-label="Distribusi rating"></canvas></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2 id="explorer-title">Review explorer</h2>
+      <div class="filters">
+        <div class="field"><label for="x-aspect">Aspek</label><select id="x-aspect"></select></div>
+        <div class="field"><label for="x-sent">Sentimen</label><select id="x-sent"></select></div>
+        <div class="field"><label for="x-flag">Tanda</label><select id="x-flag"><option value="all">Semua</option><option value="flag">Perlu ditinjau</option></select></div>
+      </div>
+    </div>
+    <p class="small muted" style="margin-bottom:10px" id="explorer-sub"></p>
+    <div class="table-wrap" style="max-height:620px"><table id="explorer"></table></div>
+  </div>
+</section>
+
+<!-- SINGLE -->
+<section class="view" id="view-single" hidden>
+  <div class="hero">
+    <span class="eyebrow">Live inference · di browser</span>
+    <h1>One review. Four perspectives.</h1>
+    <p>Model berjalan langsung di browser kamu. Teks review tidak dikirim ke server mana pun.</p>
+  </div>
+  <div class="model-status" id="model-status-single"></div>
+  <div class="panel" style="display:grid;gap:12px">
+    <div class="examples" id="examples"></div>
+    <label for="single-text" class="eyebrow">Tulis review</label>
+    <textarea id="single-text" maxlength="10000"></textarea>
+    <div class="row"><button class="btn primary" id="single-run" type="button">Analyze review</button><span class="small muted" id="single-meta"></span></div>
+  </div>
+  <div id="single-result" style="display:grid;gap:14px"></div>
+</section>
+
+<!-- BATCH -->
+<section class="view" id="view-batch" hidden>
+  <div class="hero">
+    <span class="eyebrow">Batch inference · di browser</span>
+    <h1>From CSV to customer insight.</h1>
+    <p>Pilih dataset demo atau upload review milikmu. Hasilnya bisa langsung dilihat di Dashboard dan diunduh.</p>
+  </div>
+  <div class="model-status" id="model-status-batch"></div>
+  <div class="panel" style="display:grid;gap:14px">
+    <div class="row" role="radiogroup" aria-label="Sumber data">
+      <label><input type="radio" name="bsrc" value="upload" checked> Upload CSV</label>
+      <label><input type="radio" name="bsrc" value="demo"> Demo bundled (80 review terkurasi)</label>
+    </div>
+    <div id="upload-box" style="display:grid;gap:10px">
+      <label for="csv-file" class="eyebrow">File CSV · minimal satu kolom teks review · maks 10 MB</label>
+      <input type="file" id="csv-file" accept=".csv,text/csv">
+      <div class="filters" id="col-pickers" hidden>
+        <div class="field"><label for="col-text">Kolom review</label><select id="col-text"></select></div>
+        <div class="field"><label for="col-outlet">Kolom outlet</label><select id="col-outlet"></select></div>
+        <div class="field"><label for="col-rating">Kolom rating</label><select id="col-rating"></select></div>
+      </div>
+    </div>
+    <p class="small muted" id="batch-info"></p>
+    <div class="row">
+      <div class="field"><label for="batch-limit">Jumlah review</label><input type="number" id="batch-limit" min="1" value="10" style="width:110px"></div>
+      <button class="btn primary" id="batch-run" type="button">Analyze reviews</button>
+      <button class="btn" id="batch-dl" type="button" disabled>Download CSV</button>
+      <button class="btn" id="batch-dash" type="button" disabled>Lihat di Dashboard</button>
+    </div>
+    <div class="progress" id="batch-progress" hidden><i></i></div>
+    <p class="small muted" id="batch-status"></p>
+  </div>
+  <div class="table-wrap" id="batch-table-wrap" hidden><table id="batch-table"></table></div>
+</section>
+
+<!-- METHOD -->
+<section class="view" id="view-method" hidden>
+  <div class="hero">
+    <span class="eyebrow">Metodologi &amp; status evaluasi</span>
+    <h1>Built for a closer reading.</h1>
+    <p>Pipeline dua tahap pada level klausa, versi clause-two-stage-v4. Bukan model ABSA restoran yang di-fine-tune.</p>
+  </div>
+  <div class="panel prose">
+    <div class="pipeline"><span>Review</span><b>→</b><span>Cleaning</span><b>→</b><span>Deteksi bahasa</span><b>→</b><span>Pecah klausa</span><b>→</b><span>NLI: aspek disebut?</span><b>→</b><span>Sentimen klausa</span><b>→</b><span>Agregasi per aspek</span></div>
+    <h2>Cara kerja</h2>
+    <ul>
+      <li><b>Deteksi aspek:</b> <a href="https://huggingface.co/Horizon-Labs/multilingual-zeroshot-small" target="_blank" rel="noopener">Horizon-Labs/multilingual-zeroshot-small</a> menilai hipotesis “This text discusses …” untuk tiap klausa. Ambang awal 0,25. Ambience memakai hipotesis tambahan (asap rokok, kebisingan, kenyamanan tempat).</li>
+      <li><b>Sentimen:</b> <a href="https://huggingface.co/Horizon-Labs/multilingual-sentiment-small" target="_blank" rel="noopener">Horizon-Labs/multilingual-sentiment-small</a> memberi Negative, Neutral, atau Positive untuk tiap klausa.</li>
+      <li><b>Agregasi:</b> klausa beropini jelas (bukan netral, probabilitas ≥ 0,6) dirata-rata dengan bobot skor aspek. Aspek tanpa klausa yang lolos ambang = Not Mentioned. Opini berlawanan pada aspek yang sama ditandai “perlu ditinjau”.</li>
+      <li><b>Normalisasi:</b> “tp/tpi” diubah menjadi “tapi” sebelum klausa dipecah. Input dibatasi 350 token / 16 klausa pertama.</li>
+      <li><b>Web app ini:</b> model ONNX yang sama (revisi pada model_manifest.json) dijalankan di browser dengan transformers.js. Bobot MatMul disimpan dalam fp16 agar unduhan lebih kecil; perhitungan tetap fp32 dan 320/320 label aspek pada 80 review demo identik dengan versi Python. Deteksi bahasa versi web memakai daftar kata Indonesia/Inggris, pengganti Lingua di versi Python. Prediksi pada Dashboard adalah hasil tersimpan dari versi Python.</li>
+    </ul>
+    <h2>Data</h2>
+    <ul>
+      <li>Sumber: 1.600 review dari 8 outlet (200 per outlet). Setelah membuang review &lt; 3 kata dan duplikat: 1.419.</li>
+      <li>Demo: 80 review terkurasi, 10 per outlet. Bahasa estimasi: 36 English, 26 Indonesia, 18 campuran.</li>
+      <li>Kurasi berdasarkan relevansi teks, panjang, bahasa dan cakupan aspek, tidak berdasarkan benar/salahnya prediksi. Sampel sengaja beragam sehingga persentasenya tidak mewakili seluruh pelanggan.</li>
+      <li>Rating bintang tidak dipakai sebagai label aspek. Sumber tidak punya tanggal, jadi tidak ada filter waktu.</li>
+    </ul>
+  </div>
+  <div class="status-grid">
+    <div class="panel"><h3>Sudah diperiksa</h3><ul class="small" style="padding-left:1.2em;margin:8px 0 0;display:grid;gap:4px"><li>9 tes fungsi/regresi lulus</li><li>6 pemeriksaan UI/ekspor tambahan lulus</li><li>Alur input, filter, ekspor</li><li>Kasus perbaikan R00381 dan R01088</li></ul></div>
+    <div class="panel"><h3>Belum selesai</h3><ul class="small" style="padding-left:1.2em;margin:8px 0 0;display:grid;gap:4px"><li>Label manusia pada 80 review evaluasi (template masih kosong)</li><li>Accuracy / F1 belum bisa dilaporkan</li><li>Pola salah yang masih terlihat: “Tempatnya nyaman tp servicenya lama banget” → Service Positive; Ambience muncul tanpa disebut</li><li>Sarkasme dan kritik tersirat</li></ul></div>
+  </div>
+  <div class="notice">Hasil membantu menemukan pola untuk ditinjau. Pengelola tetap perlu membaca review asli. Teks review bisa memuat nama pribadi; periksa sebelum dipakai di presentasi publik.</div>
+</section>
+</main>
+<footer><div class="wrap">TableTalk · Group 3 · model version clause-two-stage-v4 · prediksi model, bukan label manusia</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script type="module">
+const SAVED = /*__DATA__*/[];
+const ASPECTS = ['food','service','ambience','price'];
+const TITLE = {food:'Food',service:'Service',ambience:'Ambience',price:'Price'};
+const LABELS = ['Positive','Negative','Neutral','Not Mentioned'];
+const VERSION = 'clause-two-stage-v4';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const pill = l => `<span class="pill ${l === 'Not Mentioned' ? 'NM' : esc(l)}">${esc(l === 'Not Mentioned' ? 'Not mentioned' : l)}</span>`;
+
+const state = { source: 'saved', session: null, charts: {} };
+const data = () => state.source === 'session' && state.session ? state.session : SAVED;
+
+/* ---------------- tabs ---------------- */
+function show(view){
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.view === view));
+  document.querySelectorAll('section.view').forEach(s => s.hidden = s.id !== 'view-' + view);
+  if (location.hash.slice(1) !== view) history.replaceState(null, '', '#' + view);
+  if (view === 'dashboard') renderDashboard();
+  // Start downloading the models as soon as someone opens a tab that needs them.
+  if ((view === 'single' || view === 'batch') && typeof loadModels === 'function') loadModels().catch(() => {});
+}
+document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+addEventListener('hashchange', () => { const v = location.hash.slice(1); if (['dashboard','single','batch','method'].includes(v)) show(v); });
+
+/* ---------------- dashboard ---------------- */
+function fillSelect(el, items, allLabel){
+  const cur = el.value;
+  el.innerHTML = (allLabel ? `<option value="">${allLabel}</option>` : '') + items.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+  if ([...el.options].some(o => o.value === cur)) el.value = cur;
+}
+function setupFilters(){
+  const d = data();
+  fillSelect($('#f-outlet'), [...new Set(d.map(r => r.outlet))].sort().map(o => [o, o]), 'Semua outlet');
+  fillSelect($('#f-lang'), [...new Set(d.map(r => r.lang))].sort().map(o => [o, o]), 'Semua bahasa');
+  fillSelect($('#f-rating'), [5,4,3,2,1].map(r => [r, '★'.repeat(r) + ` (${r})`]), 'Semua rating');
+  fillSelect($('#x-aspect'), ASPECTS.map(a => [a, TITLE[a]]));
+  fillSelect($('#f-outlet-aspect'), ASPECTS.map(a => [a, TITLE[a]]));
+  fillSelect($('#x-sent'), LABELS.map(l => [l, l]), 'Semua sentimen');
+}
+function filtered(){
+  const o = $('#f-outlet').value, l = $('#f-lang').value, r = $('#f-rating').value;
+  return data().filter(x => (!o || x.outlet === o) && (!l || x.lang === l) && (!r || String(x.rating) === r));
+}
+const colorOf = l => ({Positive:css('--pos'), Negative:css('--neg'), Neutral:css('--neu'), 'Not Mentioned':css('--nm')}[l]);
+function chartDefaults(){
+  Chart.defaults.font.family = css('--font-body');
+  Chart.defaults.color = css('--muted');
+  Chart.defaults.borderColor = css('--line');
+  Chart.defaults.plugins.legend.display = false;
+  Chart.defaults.maintainAspectRatio = false;
+  Chart.defaults.animation = matchMedia('(prefers-reduced-motion: reduce)').matches ? false : {duration: 350};
+}
+function draw(id, config){
+  state.charts[id]?.destroy();
+  state.charts[id] = new Chart(document.getElementById(id), config);
+}
+const processed = r => !r.status || String(r.status).startsWith('Processed');
+
+function renderDashboard(){
+  if (!window.Chart) return;
+  chartDefaults();
+  const d = filtered();
+  const all = data();
+  $('#source-note').innerHTML = state.source === 'session'
+    ? `<span>Sumber: hasil analisis live dalam sesi ini (${all.length} review).</span><button class="btn" id="back-saved" type="button">Kembali ke 80 review tersimpan</button>`
+    : `<span>Sumber: 80 review terkurasi · 10 per outlet · prediksi tersimpan dari model (bukan label manusia). Sampel demo tidak mewakili proporsi seluruh pelanggan.</span>`;
+  $('#back-saved')?.addEventListener('click', () => { state.source = 'saved'; setupFilters(); renderDashboard(); });
+
+  const rated = d.filter(r => r.rating != null);
+  const flagged = d.filter(r => r.flag).length;
+  const avg = rated.length ? (rated.reduce((s, r) => s + r.rating, 0) / rated.length).toFixed(2) : 'N/A';
+  $('#kpis').innerHTML = [
+    [d.length, 'Review'], [new Set(d.map(r => r.outlet)).size, 'Outlet'], [avg, 'Rata-rata rating'],
+    [d.filter(processed).length, 'Dianalisis'], [flagged, 'Perlu ditinjau (opini berlawanan)']
+  ].map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+
+  $('#legend-main').innerHTML = LABELS.map(l => `<span><i style="background:${colorOf(l)}"></i>${l}</span>`).join('');
+  const P = d.filter(processed);
+
+  // 1. stacked bar sentiment per aspect (horizontal, 100%)
+  draw('c-aspect', {type:'bar', data:{labels: ASPECTS.map(a => TITLE[a]), datasets: LABELS.map(l => ({
+      label: l, data: ASPECTS.map(a => P.filter(r => r[a] === l).length), backgroundColor: colorOf(l), borderRadius: 3, borderSkipped: false, maxBarThickness: 42 }))},
+    options:{indexAxis:'y', scales:{x:{stacked:true, title:{display:true, text:'Jumlah review'}, ticks:{precision:0}}, y:{stacked:true, grid:{display:false}}},
+      plugins:{tooltip:{callbacks:{label: c => `${c.dataset.label}: ${c.raw} review (${P.length ? Math.round(c.raw / P.length * 100) : 0}%)`}}}}});
+
+  // 2. heatmap
+  const outlets = [...new Set(d.map(r => r.outlet))].sort();
+  let h = `<div class="h">Outlet</div>` + ASPECTS.map(a => `<div class="h">${TITLE[a]}</div>`).join('');
+  for (const o of outlets){
+    h += `<div class="o" title="${esc(o)}">${esc(o)}</div>`;
+    for (const a of ASPECTS){
+      const rs = P.filter(r => r.outlet === o && r[a] !== 'Not Mentioned' && r[a]);
+      const pos = rs.filter(r => r[a] === 'Positive').length, neg = rs.filter(r => r[a] === 'Negative').length;
+      if (!rs.length){ h += `<div class="c" style="background:var(--sunk);color:var(--muted)">–<small>n=0</small></div>`; continue; }
+      const net = (pos - neg) / rs.length;
+      const col = net >= 0 ? 'var(--pos)' : 'var(--neg)';
+      const pct = Math.round(15 + Math.abs(net) * 60);
+      h += `<div class="c" title="${esc(o)} · ${TITLE[a]}: ${pos} positif, ${neg} negatif dari ${rs.length}" style="background:color-mix(in srgb, ${col} ${pct}%, var(--surface));color:${Math.abs(net) > .55 ? 'var(--surface)' : 'var(--fg)'}">${net > 0 ? '+' : ''}${net.toFixed(2)}<small>n=${rs.length}</small></div>`;
+    }
+  }
+  $('#heat').innerHTML = h;
+
+  // 3. rating by aspect sentiment
+  const avgR = (a, l) => { const rs = P.filter(r => r[a] === l && r.rating != null); return rs.length ? +(rs.reduce((s, r) => s + r.rating, 0) / rs.length).toFixed(2) : null; };
+  const cnt = (a, l) => P.filter(r => r[a] === l && r.rating != null).length;
+  draw('c-rating-aspect', {type:'bar', data:{labels: ASPECTS.map(a => TITLE[a]), datasets: ['Positive','Neutral','Negative'].map(l => ({
+      label: l, data: ASPECTS.map(a => avgR(a, l)), backgroundColor: colorOf(l), borderRadius: 3, maxBarThickness: 28 }))},
+    options:{scales:{y:{min:0, max:5, ticks:{stepSize:1}, title:{display:true, text:'Rata-rata bintang'}}, x:{grid:{display:false}}},
+      plugins:{legend:{display:true, position:'bottom', labels:{boxWidth:10, boxHeight:10}},
+        tooltip:{callbacks:{label: c => c.raw == null ? `${c.dataset.label}: tidak ada data` : `${c.dataset.label}: ★ ${c.raw} (n=${cnt(ASPECTS[c.dataIndex], c.dataset.label)})`}}}}});
+
+  // 4. per outlet for chosen aspect
+  const oa = $('#f-outlet-aspect').value || 'service';
+  $('#outlet-chart-sub').textContent = `Aspek ${TITLE[oa]} · jumlah review per label`;
+  draw('c-outlet', {type:'bar', data:{labels: outlets, datasets: ['Positive','Neutral','Negative'].map(l => ({
+      label: l, data: outlets.map(o => P.filter(r => r.outlet === o && r[oa] === l).length), backgroundColor: colorOf(l), borderRadius: 2, maxBarThickness: 22 }))},
+    options:{indexAxis:'y', scales:{x:{stacked:true, ticks:{precision:0}}, y:{stacked:true, grid:{display:false}, ticks:{callback(v){ const s = this.getLabelForValue(v); return s.length > 22 ? s.slice(0, 21) + '…' : s; }}}},
+      plugins:{legend:{display:true, position:'bottom', labels:{boxWidth:10, boxHeight:10}}}}});
+
+  // 5. language
+  const langs = [...new Set(d.map(r => r.lang))];
+  const langCol = [css('--accent'), css('--neu'), css('--pos'), css('--nm')];
+  draw('c-lang', {type:'doughnut', data:{labels: langs, datasets:[{data: langs.map(l => d.filter(r => r.lang === l).length), backgroundColor: langs.map((_, i) => langCol[i % 4]), borderColor: css('--surface'), borderWidth: 3}]},
+    options:{cutout:'62%', plugins:{legend:{display:true, position:'right', labels:{boxWidth:10, boxHeight:10}}}}});
+
+  // 6. rating distribution
+  draw('c-rating', {type:'bar', data:{labels:['★1','★2','★3','★4','★5'], datasets:[{data:[1,2,3,4,5].map(s => d.filter(r => r.rating === s).length),
+      backgroundColor:[css('--neg'), css('--neg'), css('--neu'), css('--pos'), css('--pos')], borderRadius: 4, maxBarThickness: 46}]},
+    options:{scales:{y:{ticks:{precision:0}, title:{display:true, text:'Jumlah review'}}, x:{grid:{display:false}}}}});
+
+  renderExplorer(d);
+}
+
+function renderExplorer(d){
+  const a = $('#x-aspect').value || 'food', s = $('#x-sent').value, f = $('#x-flag').value;
+  let rows = d.filter(r => r[a] && (!s || r[a] === s) && (f !== 'flag' || r.flag));
+  $('#explorer-title').textContent = `Review explorer · ${TITLE[a]}`;
+  $('#explorer-sub').textContent = `${rows.length} review. Kolom bukti khusus aspek ${TITLE[a]}, bukan sentimen keseluruhan review.`;
+  const hl = (text, ev) => {
+    let out = esc(text);
+    for (const part of String(ev || '').split(' | ').filter(p => p.length > 6)) {
+      const e = esc(part); const i = out.indexOf(e);
+      if (i >= 0) out = out.slice(0, i) + '<mark>' + e + '</mark>' + out.slice(i + e.length);
+    }
+    return out;
+  };
+  $('#explorer').innerHTML = `<thead><tr><th>Outlet</th><th>★</th><th>Review</th>${ASPECTS.map(x => `<th>${TITLE[x]}</th>`).join('')}<th>Bukti · ${TITLE[a]}</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(r => `<tr><td>${esc(r.outlet)}${r.flag ? '<div class="flag">⚑ perlu ditinjau</div>' : ''}</td><td class="mono">${r.rating ?? '–'}</td><td class="text">${hl(r.text, r[a + '_ev'])}<div class="small muted mono">${esc(r.id)} · ${esc(r.lang)}</div></td>${ASPECTS.map(x => `<td>${r[x] ? pill(r[x]) : '–'}</td>`).join('')}<td class="ev">${esc(r[a + '_ev']) || '–'}</td></tr>`).join('')
+      : `<tr><td colspan="8" class="muted">Tidak ada review yang cocok dengan filter.</td></tr>`) + '</tbody>';
+}
+['#f-outlet','#f-lang','#f-rating','#f-outlet-aspect'].forEach(s => $(s).addEventListener('change', renderDashboard));
+['#x-aspect','#x-sent','#x-flag'].forEach(s => $(s).addEventListener('change', () => renderExplorer(filtered())));
+$('#f-reset').addEventListener('click', () => { ['#f-outlet','#f-lang','#f-rating','#x-sent'].forEach(s => $(s).value = ''); $('#x-flag').value = 'all'; renderDashboard(); });
+$('#dl-filtered').addEventListener('click', () => downloadCSV(filtered(), 'tabletalk_filtered_results.csv'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => renderDashboard());
+
+/* ---------------- CSV export ---------------- */
+function toCSV(rows){
+  const cols = ['id','outlet','rating','lang','text', ...ASPECTS.flatMap(a => [a, a + '_ev', a + '_m']), 'flag','status'];
+  const names = {id:'review_id', rating:'review_rating', lang:'detected_language', text:'review_text', flag:'review_required', status:'processing_status'};
+  ASPECTS.forEach(a => { names[a] = a + '_sentiment'; names[a + '_ev'] = a + '_evidence'; names[a + '_m'] = a + '_mention_score'; });
+  const cell = v => { if (v == null) return ''; let s = String(v); if (/^\s*[=+\-@]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  return '﻿' + [cols.map(c => names[c] || c).join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\r\n');
+}
+function downloadCSV(rows, name){
+  const url = URL.createObjectURL(new Blob([toCSV(rows)], {type:'text/csv;charset=utf-8'}));
+  const a = Object.assign(document.createElement('a'), {href:url, download:name});
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ---------------- language (lightweight stand-in for Lingua) ---------------- */
+const ID_WORDS = new Set('yang dan di ini itu tidak enak banget makanannya pelayannya harganya nyaman ga gak nggak engga tapi tetapi tempatnya foodnya mahal murah pelayanan sangat juga sudah udah untuk dengan ada sama kurang lama bagus banyak buat bisa aja kok sih deh karena jadi lagi masih makanan minuman harga tempat suasana ramah saya kami kita mereka dari ke pada atau lebih paling cukup agak sekali sayang mantap recommended rekomendasi pesan pesen datang pelayan minumnya rasanya porsinya tempat nya lumayan kalau kalo belum pernah selalu hanya cuma aku bgt yg tdk utk dgn sy kak mas mba mbak'.split(' '));
+const EN_WORDS = new Set('the was were is are but service food staff price very and terrible good great place with this that it we they our for not have had nice friendly really would atmosphere of to in my you their there been be at on an a so too also just definitely amazing delicious excellent bad rude slow worth will again best love loved even music kinda tho cant can dont didnt no all ok okay'.split(' '));
+function detectLanguage(text){
+  const words = (text.toLowerCase().match(/[\p{L}\p{M}]+/gu) || []);
+  if (words.length < 3) return 'Unsupported/Unclear';
+  let id = 0, en = 0;
+  for (const w of words){ if (ID_WORDS.has(w)) id++; if (EN_WORDS.has(w)) en++; }
+  // Too few Indonesian/English cue words (e.g. French with one loanword) -> skip, like Lingua's low confidence.
+  if (id + en < 2 || (id + en) / words.length < 0.15) return 'Unsupported/Unclear';
+  if (id >= 2 && en >= 2) return 'Mixed ID–EN';
+  return id > en ? 'Indonesian' : 'English';
+}
+const cleanText = v => String(v ?? '').normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu, c => /\s/.test(c) ? c : '').replace(/\s+/g, ' ').trim();
+
+/* ---------------- model (transformers.js) ---------------- */
+const NLI_ID = 'Horizon-Labs/multilingual-zeroshot-small';
+const SENT_ID = 'Horizon-Labs/multilingual-sentiment-small';
+const MENTION_TOPICS = {
+  food: ['food and drinks'],
+  service: ['staff and customer service'],
+  ambience: ['atmosphere and surroundings', 'comfort of the place', 'smoking', 'cigarette smoke', 'noise levels'],
+  price: ['prices'],
+};
+const FLAT_TOPICS = Object.values(MENTION_TOPICS).flat();
+let modelPromise = null;
+const modelUI = { state: 'idle', pct: 0, msg: '' };
+
+function renderModelStatus(){
+  for (const el of [$('#model-status-single'), $('#model-status-batch')]){
+    if (modelUI.state === 'ready'){ el.innerHTML = `<div class="row"><b>Model siap.</b><span class="small muted">Dua model ONNX terkuantisasi berjalan lokal di browser (${esc(modelUI.msg)}).</span></div>`; continue; }
+    if (modelUI.state === 'loading'){ el.innerHTML = `<div class="row"><b>Mengunduh model…</b><span class="small muted mono">${modelUI.pct.toFixed(0)}% · ${esc(modelUI.msg)}</span></div><div class="progress"><i style="width:${modelUI.pct}%"></i></div>`; continue; }
+    if (modelUI.state === 'error'){ el.innerHTML = `<div class="notice error"><b>Model gagal dimuat.</b> ${esc(modelUI.msg)} Coba muat ulang halaman di Chrome/Edge versi terbaru dengan koneksi stabil.</div>`; continue; }
+    el.innerHTML = `<div class="row"><b>Model belum dimuat.</b><span class="small muted">Unduhan pertama ±380 MB (dua model), lalu tersimpan di cache browser. Pakai Wi-Fi.</span><button class="btn" type="button" data-load>Muat model sekarang</button></div>`;
+    el.querySelector('[data-load]').addEventListener('click', () => loadModels().catch(() => {}));
+  }
+}
+function loadModels(){
+  if (modelPromise) return modelPromise;
+  modelUI.state = 'loading'; renderModelStatus();
+  const files = {};
+  const progress = p => {
+    if (p.status === 'progress' && p.total){ files[p.name + p.file] = [p.loaded, p.total]; }
+    if (p.status === 'done' && files[p.name + p.file]) files[p.name + p.file][0] = files[p.name + p.file][1];
+    const v = Object.values(files); const L = v.reduce((s, x) => s + x[0], 0), T = v.reduce((s, x) => s + x[1], 0);
+    modelUI.pct = T ? Math.min(99, L / T * 100 * (v.length >= 2 ? 1 : .5)) : 0;
+    modelUI.msg = `${(L / 1e6).toFixed(0)} / ${(T / 1e6).toFixed(0)} MB`;
+    renderModelStatus();
+  };
+  const t0 = performance.now();
+  modelPromise = (async () => {
+    const T = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1');
+    // Models are served from this site (/models/…): the Horizon-Labs revisions listed in
+    // reports/model_manifest.json, with MatMul weights stored as fp16 (compute stays fp32).
+    // That cuts the download from ~600 MB to ~380 MB and gave 320/320 identical labels on the 80 demo reviews.
+    T.env.allowLocalModels = true;
+    T.env.allowRemoteModels = false;
+    T.env.localModelPath = new URL('models/', location.href).pathname;
+    T.env.useBrowserCache = true;
+    // Run ONNX Runtime in a web worker so the page stays responsive during inference.
+    T.env.backends.onnx.wasm.proxy = true;
+    T.env.backends.onnx.wasm.numThreads = crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+    // Weights are split into two external-data files (Vercel allows at most 100 MB per file).
+    const opts = {dtype: 'q8', device: 'wasm', use_external_data_format: 2, progress_callback: progress};
+    const [nliTok, nli, sentTok, sent] = await Promise.all([
+      T.AutoTokenizer.from_pretrained(NLI_ID), T.AutoModelForSequenceClassification.from_pretrained(NLI_ID, opts),
+      T.AutoTokenizer.from_pretrained(SENT_ID), T.AutoModelForSequenceClassification.from_pretrained(SENT_ID, opts),
+    ]);
+    modelUI.msg = 'menyiapkan…'; renderModelStatus();
+    // Warm-up: the first run of a fresh session is slow; do it now instead of on the user's first review.
+    await Promise.all([nli(nliTok([' warm up'], {text_pair: [' This text discusses prices.'], padding: true})), sent(sentTok([' warm up'], {padding: true}))]);
+    modelUI.state = 'ready'; modelUI.msg = `wasm · ${crossOriginIsolated ? 'multi-thread' : 'single-thread'} · ${((performance.now() - t0) / 1000).toFixed(0)} detik`; renderModelStatus();
+    return {nliTok, nli, sentTok, sent};
+  })().catch(e => { console.error(e); modelPromise = null; modelUI.state = 'error'; modelUI.msg = String(e?.message || e); renderModelStatus(); throw e; });
+  return modelPromise;
+}
+function softmaxRows(t){
+  const [n, k] = t.dims, d = t.data, out = [];
+  for (let i = 0; i < n; i++){
+    const row = Array.from(d.slice(i * k, i * k + k)); const m = Math.max(...row);
+    const e = row.map(x => Math.exp(x - m)); const s = e.reduce((a, b) => a + b, 0); out.push(e.map(x => x / s));
+  }
+  return out;
+}
+// transformers.js skips the SentencePiece "▁" prefix on the first word that the Python
+// tokenizer adds; a leading space reproduces the Python token ids exactly.
+const sp = s => ' ' + s;
+async function probs(tok, model, texts, pairs){
+  const out = [];
+  for (let i = 0; i < texts.length; i += 16){
+    const opts = {padding: true, truncation: true, max_length: 448};
+    if (pairs) opts.text_pair = pairs.slice(i, i + 16).map(sp);
+    const inputs = tok(texts.slice(i, i + 16).map(sp), opts);
+    const {logits} = await model(inputs);
+    out.push(...softmaxRows(logits));
+  }
+  return out;
+}
+const argmax = a => a.indexOf(Math.max(...a));
+const stripEdge = s => s.replace(/^[ ,]+|[ ,]+$/g, '');
+const CLAUSE_RE = /[;.!?\n]+|\b(?:but|however|although|and|tetapi|tapi|namun|dan)\b|,(?=\s*(?:I\b|we\b|they\b|the staff|the service|pelayan|harga|tempat|makan))/i;
+
+async function predict(raw){
+  const M = await loadModels();
+  let text = cleanText(raw);
+  const lang = detectLanguage(text);
+  const base = {lang, model_version: VERSION};
+  if (text.split(/\s+/).filter(Boolean).length < 3) return {...base, status: 'Skipped: fewer than 3 words'};
+  if (lang === 'Unsupported/Unclear') return {...base, status: 'Skipped: language unsupported or uncertain'};
+  const normalized = text.replace(/\b(?:tp|tpi)\b/gi, 'tapi');
+  base.normalization = normalized !== text ? 'tp/tpi expanded to tapi' : 'None';
+  text = normalized;
+  const ids = M.nliTok.encode(sp(text), {add_special_tokens: false});
+  const truncated = ids.length > 350;
+  if (truncated) text = M.nliTok.decode(ids.slice(0, 350), {skip_special_tokens: true}).trim();
+  let clauses = text.split(CLAUSE_RE).filter(c => c != null).map(stripEdge).filter(c => c.length >= 4);
+  if (!clauses.length) clauses = [text];
+  const limited = clauses.length > 16;
+  clauses = clauses.slice(0, 16);
+  const premises = [], hyps = [];
+  for (const c of clauses) for (const t of FLAT_TOPICS){ premises.push(c); hyps.push(`This text discusses ${t}.`); }
+  const nliP = await probs(M.nliTok, M.nli, premises, hyps);
+  const mentions = clauses.map((_, j) => {
+    let off = 0; return Object.values(MENTION_TOPICS).map(ts => { const v = Math.max(...ts.map((_, k) => nliP[j * FLAT_TOPICS.length + off + k][1])); off += ts.length; return v; });
+  });
+  const sent = await probs(M.sentTok, M.sent, clauses);
+  let flag = false;
+  ASPECTS.forEach((a, i) => {
+    const sel = clauses.map((_, j) => j).filter(j => mentions[j][i] >= .25);
+    base[a + '_m'] = +Math.max(...mentions.map(m => m[i])).toFixed(4);
+    if (!sel.length){ base[a] = 'Not Mentioned'; base[a + '_ev'] = ''; return; }
+    const op = sel.filter(j => argmax(sent[j]) !== 1 && Math.max(...sent[j]) >= .6);
+    const scored = op.length ? op : sel;
+    const w = scored.map(j => mentions[j][i]), W = w.reduce((s, x) => s + x, 0);
+    const avg = [0, 1, 2].map(k => scored.reduce((s, j, n) => s + sent[j][k] * w[n], 0) / W);
+    base[a] = ['Negative', 'Neutral', 'Positive'][argmax(avg)];
+    base[a + '_score'] = +Math.max(...avg).toFixed(4);
+    base[a + '_ev'] = scored.map(j => clauses[j]).join(' | ');
+    const polar = new Set(sel.filter(j => Math.max(...sent[j]) >= .5).map(j => argmax(sent[j])));
+    if (polar.has(0) && polar.has(2)) flag = true;
+  });
+  base.flag = flag;
+  base.clauses = clauses.map((c, j) => ({c, m: mentions[j], s: sent[j]}));
+  base.status = 'Processed' + (truncated ? ' (first 350 tokens)' : '') + (limited ? ' (first 16 clauses)' : '');
+  return base;
+}
+
+/* ---------------- single review ---------------- */
+const EXAMPLES = {
+  'Indonesia': 'Makanannya enak dan tempatnya nyaman, tetapi pelayannya lama dan harganya mahal.',
+  'English': 'The food was excellent, but the staff were rude and the place was overpriced.',
+  'Campuran': 'Foodnya enak banget, but the service was terrible.',
+  'Kasus R00381': 'Tempat bagus tp sayang pelayanannya payah',
+};
+$('#examples').innerHTML = Object.keys(EXAMPLES).map(k => `<button class="btn" type="button" data-ex="${esc(k)}">${esc(k)}</button>`).join('');
+$('#examples').addEventListener('click', e => { const k = e.target.closest('[data-ex]')?.dataset.ex; if (k) $('#single-text').value = EXAMPLES[k]; });
+$('#single-text').value = EXAMPLES['Indonesia'];
+$('#single-run').addEventListener('click', async () => {
+  const text = $('#single-text').value;
+  const box = $('#single-result');
+  if ((text.trim().match(/[\p{L}\p{M}]+/gu) || []).length < 3){ box.innerHTML = `<div class="notice">Masukkan minimal tiga kata agar review cukup informatif.</div>`; return; }
+  const btn = $('#single-run'); btn.disabled = true; btn.textContent = modelUI.state === 'ready' ? 'Menganalisis…' : 'Memuat model…';
+  try {
+    const t0 = performance.now();
+    const r = await predict(text);
+    $('#single-meta').textContent = `Bahasa: ${r.lang} · ${r.status} · ${((performance.now() - t0) / 1000).toFixed(1)} detik`;
+    if (!r.status.startsWith('Processed')){ box.innerHTML = `<div class="notice">${esc(r.status)}</div>`; return; }
+    box.innerHTML = `<div class="aspect-cards">${ASPECTS.map(a => `<div class="acard ${r[a] === 'Not Mentioned' ? '' : r[a]}"><span class="name">${TITLE[a]}</span><span class="lab">${esc(r[a])}</span>
+        <div class="meter" title="Skor deteksi aspek ${r[a + '_m']}"><i style="width:${Math.round(r[a + '_m'] * 100)}%"></i></div>
+        <span class="small muted mono">mention ${r[a + '_m'].toFixed(2)}${r[a + '_score'] ? ' · sentimen ' + r[a + '_score'].toFixed(2) : ''}</span>
+        <span class="ev">${esc(r[a + '_ev']) || 'Tidak ada klausa yang membahas aspek ini.'}</span></div>`).join('')}</div>
+      ${r.flag ? `<div class="notice">Ada indikasi opini berlawanan dalam aspek yang sama. Periksa teks dan label agregat.</div>` : ''}
+      <p class="small muted">Neutral: disebut tanpa opini jelas. Not Mentioned: aspek tidak dibahas. Skor model bukan jaminan akurasi.</p>
+      <details class="panel"><summary style="cursor:pointer"><b>Diagnostik per klausa</b></summary>
+        <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Klausa</th>${ASPECTS.map(a => `<th>${TITLE[a]}</th>`).join('')}<th>Neg / Neu / Pos</th></tr></thead><tbody>
+        ${r.clauses.map(x => `<tr><td>${esc(x.c)}</td>${x.m.map(v => `<td class="mono" style="${v >= .25 ? 'font-weight:600;color:var(--accent)' : 'color:var(--muted)'}">${v.toFixed(2)}</td>`).join('')}<td class="mono">${x.s.map(v => v.toFixed(2)).join(' / ')}</td></tr>`).join('')}
+        </tbody></table></div><p class="small muted" style="margin-top:8px">Angka tebal = lolos ambang 0,25. Normalisasi: ${esc(r.normalization)}.</p></details>`;
+  } catch (e) {
+    box.innerHTML = `<div class="notice error">Analisis gagal: ${esc(e?.message || e)}</div>`;
+  } finally { btn.disabled = false; btn.textContent = 'Analyze review'; }
+});
+
+/* ---------------- batch ---------------- */
+let uploaded = null, batchResult = null;
+const batchSrc = () => document.querySelector('input[name=bsrc]:checked').value;
+function batchInput(){
+  if (batchSrc() === 'demo') return SAVED.map(r => ({id: r.id, outlet: r.outlet, rating: r.rating, text: r.text}));
+  if (!uploaded) return [];
+  const tc = $('#col-text').value, oc = $('#col-outlet').value, rc = $('#col-rating').value;
+  const seen = new Set(), out = [];
+  uploaded.forEach((row, i) => {
+    const text = cleanText(row[tc]);
+    if ((text.match(/[\p{L}\p{M}]+/gu) || []).length < 3) return;
+    const key = text.toLowerCase(); if (seen.has(key)) return; seen.add(key);
+    const rating = rc ? Number(row[rc]) : NaN;
+    out.push({id: 'R' + String(i + 1).padStart(5, '0'), outlet: oc ? String(row[oc] ?? 'Unknown') || 'Unknown' : 'Unknown', rating: rating >= 1 && rating <= 5 ? rating : null, text});
+  });
+  return out;
+}
+function updateBatchInfo(reset){
+  $('#upload-box').hidden = batchSrc() !== 'upload';
+  const rows = batchInput();
+  const lim = $('#batch-limit'); lim.max = Math.max(1, Math.min(300, rows.length));
+  if (reset || +lim.value > +lim.max) lim.value = Math.min(batchSrc() === 'demo' ? 10 : 30, +lim.max);
+  $('#batch-info').textContent = batchSrc() === 'demo'
+    ? `80 review demo tersedia. Mulai dari 5–10 review; satu review butuh beberapa detik di browser.`
+    : uploaded ? `${rows.length} review dipertahankan dari ${uploaded.length} baris (duplikat atau kurang dari 3 kata dilewati).` : 'Pilih file CSV (maksimal 10 MB).';
+  $('#batch-run').disabled = !rows.length;
+}
+document.querySelectorAll('input[name=bsrc]').forEach(r => r.addEventListener('change', () => updateBatchInfo(true)));
+['#col-text','#col-outlet','#col-rating'].forEach(s => $(s).addEventListener('change', () => updateBatchInfo(true)));
+$('#csv-file').addEventListener('change', e => {
+  const file = e.target.files[0]; if (!file) return;
+  if (file.size > 10e6){ $('#batch-info').textContent = 'File maksimal 10 MB.'; return; }
+  Papa.parse(file, {header: true, skipEmptyLines: true, complete: res => {
+    uploaded = res.data.slice(0, 10000);
+    const cols = res.meta.fields || [];
+    if (!uploaded.length || !cols.length){ $('#batch-info').textContent = 'CSV tidak memiliki header atau baris review.'; uploaded = null; return; }
+    const guess = (...names) => cols.find(c => names.includes(c.toLowerCase())) || '';
+    fillSelect($('#col-text'), cols.map(c => [c, c])); $('#col-text').value = guess('review_text', 'review', 'text', 'ulasan', 'komentar') || cols[0];
+    fillSelect($('#col-outlet'), cols.map(c => [c, c]), '(Tidak ada)'); $('#col-outlet').value = guess('outlet', 'name', 'restaurant', 'restoran', 'resto', 'cabang');
+    fillSelect($('#col-rating'), cols.map(c => [c, c]), '(Tidak ada)'); $('#col-rating').value = guess('review_rating', 'rating', 'stars', 'bintang', 'nilai');
+    $('#col-pickers').hidden = false; updateBatchInfo(true);
+  }, error: () => { $('#batch-info').textContent = 'CSV tidak terbaca. Periksa delimiter dan tanda kutip.'; }});
+});
+$('#batch-run').addEventListener('click', async () => {
+  const rows = batchInput().slice(0, +$('#batch-limit').value);
+  const btn = $('#batch-run'); btn.disabled = true;
+  const bar = $('#batch-progress'); bar.hidden = false; const fill = bar.querySelector('i'); fill.style.width = '0';
+  try {
+    $('#batch-status').textContent = modelUI.state === 'ready' ? '' : 'Memuat model…';
+    await loadModels();
+    const out = []; const t0 = performance.now();
+    for (let i = 0; i < rows.length; i++){
+      $('#batch-status').textContent = `Menganalisis review ${i + 1} dari ${rows.length}…`;
+      const p = await predict(rows[i].text); delete p.clauses;
+      out.push({...rows[i], ...p});
+      fill.style.width = ((i + 1) / rows.length * 100) + '%';
+    }
+    batchResult = out;
+    $('#batch-status').textContent = `${out.length} review selesai dalam ${((performance.now() - t0) / 1000).toFixed(1)} detik.`;
+    $('#batch-table-wrap').hidden = false;
+    $('#batch-table').innerHTML = `<thead><tr><th>ID</th><th>Outlet</th><th>Review</th><th>Bahasa</th>${ASPECTS.map(a => `<th>${TITLE[a]}</th>`).join('')}<th>Status</th></tr></thead><tbody>` +
+      out.map(r => `<tr><td class="mono">${esc(r.id)}</td><td>${esc(r.outlet)}${r.flag ? '<div class="flag">⚑ perlu ditinjau</div>' : ''}</td><td class="text">${esc(r.text)}</td><td class="small">${esc(r.lang)}</td>${ASPECTS.map(a => `<td>${r[a] ? pill(r[a]) : '–'}</td>`).join('')}<td class="small muted">${esc(r.status)}</td></tr>`).join('') + '</tbody>';
+    $('#batch-dl').disabled = false; $('#batch-dash').disabled = false;
+  } catch (e) {
+    $('#batch-status').textContent = 'Analisis gagal: ' + (e?.message || e);
+  } finally { btn.disabled = false; bar.hidden = true; }
+});
+$('#batch-dl').addEventListener('click', () => batchResult && downloadCSV(batchResult, 'tabletalk_absa_results.csv'));
+$('#batch-dash').addEventListener('click', () => { if (!batchResult) return; state.session = batchResult; state.source = 'session'; setupFilters(); show('dashboard'); });
+
+/* ---------------- boot ---------------- */
+setupFilters();
+renderModelStatus();
+updateBatchInfo(true);
+const start = location.hash.slice(1);
+show(['dashboard','single','batch','method'].includes(start) ? start : 'dashboard');
+</script>
+</body>
+</html>

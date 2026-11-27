@@ -1,0 +1,10 @@
+.vercel
+
+# Model weights (~360 MB in public/, ~2.7 GB with the Python copies). Rebuild them with the steps in README.md.
+public/models/
+python-original/models/
+python-original/slim/
+python-original/_parity_root/
+python-original/.venv/
+__pycache__/
+*.pyc
