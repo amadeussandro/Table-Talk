@@ -18,20 +18,26 @@
 :root{
   --bg:#F5F8F5; --surface:#FFFFFF; --sunk:#EAF0EB; --line:#D7E2DA;
   --fg:#16211B; --muted:#5B6B61; --accent:#2F6B4C; --accent-fg:#FFFFFF;
-  --pos:#387957; --neg:#C9584F; --neu:#B08F45; --nm:#BFCAC5;
+  --pos:#2F8A5B; --neg:#D2544A; --neu:#C08A1E; --nm:#BFCAC5;
+  --pos-bg:#E6F4EC; --neg-bg:#FCEBE9; --neu-bg:#FBF2DF; --nm-bg:#F1F4F2;
+  --lang-en:#3B76C4; --lang-id:#8A5BD6; --lang-mix:#E07B39; --lang-x:#9AA7A0;
   --font-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --font-body:"Instrument Sans", "Segoe UI", system-ui, sans-serif;
   --font-mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
-  --r:10px;
+  --r:14px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0E1411; --surface:#151D18; --sunk:#1B2620; --line:#2A3830;
   --fg:#E4ECE6; --muted:#97A89D; --accent:#6CC294; --accent-fg:#0B140F;
-  --pos:#5DB585; --neg:#E57D73; --neu:#D2B064; --nm:#4A5751; color-scheme:dark}}
+  --pos:#5DB585; --neg:#E57D73; --neu:#D9AE52; --nm:#4A5751;
+  --pos-bg:#173226; --neg-bg:#3A1F1C; --neu-bg:#352B14; --nm-bg:#1B2620;
+  --lang-en:#6EA4EA; --lang-id:#B391F0; --lang-mix:#F09A5E; --lang-x:#6B7A72; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0E1411; --surface:#151D18; --sunk:#1B2620; --line:#2A3830;
   --fg:#E4ECE6; --muted:#97A89D; --accent:#6CC294; --accent-fg:#0B140F;
-  --pos:#5DB585; --neg:#E57D73; --neu:#D2B064; --nm:#4A5751; color-scheme:dark}
+  --pos:#5DB585; --neg:#E57D73; --neu:#D9AE52; --nm:#4A5751;
+  --pos-bg:#173226; --neg-bg:#3A1F1C; --neu-bg:#352B14; --nm-bg:#1B2620;
+  --lang-en:#6EA4EA; --lang-id:#B391F0; --lang-mix:#F09A5E; --lang-x:#6B7A72; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -110,7 +116,10 @@ textarea{width:100%;resize:vertical;min-height:120px;line-height:1.5}
 .scroll-x{overflow-x:auto}
 
 /* pills */
-.pill{display:inline-block;font:500 .74rem/1 var(--font-body);padding:4px 8px;border-radius:999px;white-space:nowrap;border:1px solid transparent}
+.pill{display:inline-flex;align-items:center;gap:5px;font:600 .76rem/1 var(--font-body);padding:5px 9px 5px 7px;border-radius:999px;white-space:nowrap;border:1px solid transparent}
+.pill svg,.ico svg{width:14px;height:14px;flex:none}
+.lang{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted);white-space:nowrap}
+.lang i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .pill.Positive{background:color-mix(in srgb,var(--pos) 18%,transparent);color:var(--pos);border-color:color-mix(in srgb,var(--pos) 35%,transparent)}
 .pill.Negative{background:color-mix(in srgb,var(--neg) 16%,transparent);color:var(--neg);border-color:color-mix(in srgb,var(--neg) 35%,transparent)}
 .pill.Neutral{background:color-mix(in srgb,var(--neu) 16%,transparent);color:var(--neu);border-color:color-mix(in srgb,var(--neu) 35%,transparent)}
@@ -129,15 +138,25 @@ mark{background:color-mix(in srgb,var(--accent) 22%,transparent);color:inherit;b
 
 /* single review */
 .examples{display:flex;gap:8px;flex-wrap:wrap}
-.aspect-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-@media (max-width:760px){.aspect-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.acard{border:1px solid var(--line);border-radius:var(--r);padding:14px;display:grid;gap:8px;align-content:start;background:var(--surface);border-top:4px solid var(--nm);min-width:0}
-.acard.Positive{border-top-color:var(--pos)} .acard.Negative{border-top-color:var(--neg)} .acard.Neutral{border-top-color:var(--neu)}
-.acard .name{font:500 .72rem var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.acard .lab{font:700 1.25rem var(--font-display)}
-.acard .ev{font-size:.84rem;color:var(--muted);overflow-wrap:anywhere}
-.meter{height:6px;background:var(--sunk);border-radius:99px;overflow:hidden}
-.meter i{display:block;height:100%;background:var(--accent)}
+.summary{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 16px;border-radius:var(--r);background:var(--surface);border:1px solid var(--line)}
+.summary b{font-family:var(--font-display)}
+.aspect-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media (max-width:860px){.aspect-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:460px){.aspect-cards{grid-template-columns:1fr}}
+.acard{--c:var(--nm);--b:var(--nm-bg);border-radius:var(--r);padding:16px;display:grid;gap:10px;align-content:start;background:var(--b);border:1px solid color-mix(in srgb,var(--c) 30%,transparent);min-width:0}
+.acard.Positive{--c:var(--pos);--b:var(--pos-bg)} .acard.Negative{--c:var(--neg);--b:var(--neg-bg)} .acard.Neutral{--c:var(--neu);--b:var(--neu-bg)}
+.acard .top{display:flex;align-items:center;gap:10px}
+.acard .face{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:var(--surface);flex:none}
+.acard .face svg{width:24px;height:24px}
+.acard .name{font:600 .95rem var(--font-display);color:var(--fg)}
+.acard .lab{font:700 1.3rem/1.1 var(--font-display);color:var(--c)}
+.acard .sub{font-size:.78rem;color:var(--muted)}
+.acard .ev{font-size:.86rem;color:var(--fg);overflow-wrap:anywhere;border-left:3px solid var(--c);padding:2px 0 2px 10px;font-style:italic}
+.acard .ev.none{font-style:normal;color:var(--muted);border-left-color:var(--line)}
+.meter{height:8px;background:color-mix(in srgb,var(--c) 15%,var(--surface));border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--c);border-radius:99px}
+.meter-row{display:grid;gap:4px}
+.meter-row span{display:flex;justify-content:space-between;font-size:.74rem;color:var(--muted)}
 .model-status{display:grid;gap:8px;padding:14px;border:1px dashed var(--line);border-radius:var(--r);background:var(--sunk)}
 .progress{height:8px;background:var(--surface);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
 .progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
@@ -153,6 +172,14 @@ mark{background:color-mix(in srgb,var(--accent) 22%,transparent);color:inherit;b
 .pipeline b{color:var(--muted);font-weight:400}
 .status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media (max-width:700px){.status-grid{grid-template-columns:1fr}}
+.about-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:18px;align-items:start}
+@media (max-width:760px){.about-grid{grid-template-columns:1fr}}
+.team{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.member{display:flex;align-items:center;gap:12px;min-width:0}
+.lecturer .member{margin-top:12px}
+.mname{font-weight:600;overflow-wrap:anywhere}
+.avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 .9rem var(--font-display);background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent)}
+.avatar.alt{background:color-mix(in srgb,var(--lang-id) 18%,var(--surface));color:var(--lang-id)}
 footer{border-top:1px solid var(--line);padding-block:18px;font-size:.8rem;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -168,7 +195,7 @@ footer{border-top:1px solid var(--line);padding-block:18px;font-size:.8rem;color
       <button role="tab" data-view="dashboard" aria-selected="true">Dashboard</button>
       <button role="tab" data-view="single" aria-selected="false">Single Review</button>
       <button role="tab" data-view="batch" aria-selected="false">CSV Analysis</button>
-      <button role="tab" data-view="method" aria-selected="false">Metodologi</button>
+      <button role="tab" data-view="about" aria-selected="false">About</button>
     </nav>
   </div>
 </header>
@@ -298,13 +325,30 @@ footer{border-top:1px solid var(--line);padding-block:18px;font-size:.8rem;color
   <div class="table-wrap" id="batch-table-wrap" hidden><table id="batch-table"></table></div>
 </section>
 
-<!-- METHOD -->
-<section class="view" id="view-method" hidden>
+<!-- ABOUT -->
+<section class="view" id="view-about" hidden>
   <div class="hero">
-    <span class="eyebrow">Metodologi &amp; status evaluasi</span>
-    <h1>Built for a closer reading.</h1>
-    <p>Pipeline dua tahap pada level klausa, versi clause-two-stage-v4. Bukan model ABSA restoran yang di-fine-tune.</p>
+    <span class="eyebrow">About · Group 3 · AI Software &amp; Toolkits</span>
+    <h1>Dibuat oleh Group 3.</h1>
+    <p>TableTalk membantu pengelola restoran membaca review pelanggan per aspek: makanan, pelayanan, suasana dan harga. Review bisa berbahasa Indonesia, Inggris, atau campuran.</p>
   </div>
+  <div class="about-grid">
+    <div class="panel lecturer">
+      <span class="eyebrow">Dosen pengampu</span>
+      <div class="member"><span class="avatar alt" aria-hidden="true">SA</span><div><div class="mname">Sirojul Alam</div><div class="mono small muted">L01351</div></div></div>
+    </div>
+    <div class="panel">
+      <span class="eyebrow">Anggota kelompok</span>
+      <ul class="team">
+      <li class="member"><span class="avatar" aria-hidden="true">FR</span><div><div class="mname">Fransisca Valerie Roberts</div><div class="mono small muted">00000108982</div></div></li>
+      <li class="member"><span class="avatar" aria-hidden="true">FP</span><div><div class="mname">Felicio Balamitta Putra</div><div class="mono small muted">00000108859</div></div></li>
+      <li class="member"><span class="avatar" aria-hidden="true">MW</span><div><div class="mname">Marcell Christian Wijaya</div><div class="mono small muted">00000136661</div></div></li>
+      <li class="member"><span class="avatar" aria-hidden="true">FA</span><div><div class="mname">Farizah Afiah</div><div class="mono small muted">00000136755</div></div></li>
+      <li class="member"><span class="avatar" aria-hidden="true">BS</span><div><div class="mname">Benedict Amadeus Sandro</div><div class="mono small muted">00000103840</div></div></li>
+      </ul>
+    </div>
+  </div>
+  <h2 style="margin-top:8px">Cara kerja</h2>
   <div class="panel prose">
     <div class="pipeline"><span>Review</span><b>→</b><span>Cleaning</span><b>→</b><span>Deteksi bahasa</span><b>→</b><span>Pecah klausa</span><b>→</b><span>NLI: aspek disebut?</span><b>→</b><span>Sentimen klausa</span><b>→</b><span>Agregasi per aspek</span></div>
     <h2>Cara kerja</h2>
@@ -330,7 +374,7 @@ footer{border-top:1px solid var(--line);padding-block:18px;font-size:.8rem;color
   <div class="notice">Hasil membantu menemukan pola untuk ditinjau. Pengelola tetap perlu membaca review asli. Teks review bisa memuat nama pribadi; periksa sebelum dipakai di presentasi publik.</div>
 </section>
 </main>
-<footer><div class="wrap">TableTalk · Group 3 · model version clause-two-stage-v4 · prediksi model, bukan label manusia</div></footer>
+<footer><div class="wrap">TableTalk · Group 3 · AI Software &amp; Toolkits · model clause-two-stage-v4 · hasil adalah prediksi model, bukan label manusia</div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
@@ -343,7 +387,18 @@ const VERSION = 'clause-two-stage-v4';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const pill = l => `<span class="pill ${l === 'Not Mentioned' ? 'NM' : esc(l)}">${esc(l === 'Not Mentioned' ? 'Not mentioned' : l)}</span>`;
+const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  Positive: svg('<circle cx="12" cy="12" r="9.5"/><path d="M8 14.5s1.5 2 4 2 4-2 4-2"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="3"/>'),
+  Negative: svg('<circle cx="12" cy="12" r="9.5"/><path d="M16 16.5s-1.5-2-4-2-4 2-4 2"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="3"/>'),
+  Neutral: svg('<circle cx="12" cy="12" r="9.5"/><path d="M8.5 15h7"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="3"/>'),
+  'Not Mentioned': svg('<circle cx="12" cy="12" r="9.5" stroke-dasharray="3 3"/><path d="M8.5 12h7"/>'),
+};
+const ID_LABEL = {Positive: 'Positif', Negative: 'Negatif', Neutral: 'Netral', 'Not Mentioned': 'Tidak dibahas'};
+const pill = l => `<span class="pill ${l === 'Not Mentioned' ? 'NM' : esc(l)}" title="${esc(l)}">${ICON[l] || ''}${esc(ID_LABEL[l] || l)}</span>`;
+const LANG_VAR = {'English': '--lang-en', 'Indonesian': '--lang-id', 'Mixed ID–EN': '--lang-mix'};
+const LANG_ID = {'English': 'English', 'Indonesian': 'Indonesia', 'Mixed ID–EN': 'Campuran ID–EN', 'Unsupported/Unclear': 'Tidak didukung'};
+const langTag = l => `<span class="lang"><i style="background:var(${LANG_VAR[l] || '--lang-x'})"></i>${esc(LANG_ID[l] || l)}</span>`;
 
 const state = { source: 'saved', session: null, charts: {} };
 const data = () => state.source === 'session' && state.session ? state.session : SAVED;
@@ -358,7 +413,7 @@ function show(view){
   if ((view === 'single' || view === 'batch') && typeof loadModels === 'function') loadModels().catch(() => {});
 }
 document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
-addEventListener('hashchange', () => { const v = location.hash.slice(1); if (['dashboard','single','batch','method'].includes(v)) show(v); });
+addEventListener('hashchange', () => { const v = location.hash.slice(1); if (['dashboard','single','batch','about','method'].includes(v)) show(v === 'method' ? 'about' : v); });
 
 /* ---------------- dashboard ---------------- */
 function fillSelect(el, items, allLabel){
@@ -369,7 +424,7 @@ function fillSelect(el, items, allLabel){
 function setupFilters(){
   const d = data();
   fillSelect($('#f-outlet'), [...new Set(d.map(r => r.outlet))].sort().map(o => [o, o]), 'Semua outlet');
-  fillSelect($('#f-lang'), [...new Set(d.map(r => r.lang))].sort().map(o => [o, o]), 'Semua bahasa');
+  fillSelect($('#f-lang'), [...new Set(d.map(r => r.lang))].sort().map(o => [o, LANG_ID[o] || o]), 'Semua bahasa');
   fillSelect($('#f-rating'), [5,4,3,2,1].map(r => [r, '★'.repeat(r) + ` (${r})`]), 'Semua rating');
   fillSelect($('#x-aspect'), ASPECTS.map(a => [a, TITLE[a]]));
   fillSelect($('#f-outlet-aspect'), ASPECTS.map(a => [a, TITLE[a]]));
@@ -412,7 +467,7 @@ function renderDashboard(){
     [d.filter(processed).length, 'Dianalisis'], [flagged, 'Perlu ditinjau (opini berlawanan)']
   ].map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
 
-  $('#legend-main').innerHTML = LABELS.map(l => `<span><i style="background:${colorOf(l)}"></i>${l}</span>`).join('');
+  $('#legend-main').innerHTML = LABELS.map(l => `<span><i style="background:${colorOf(l)}"></i>${ID_LABEL[l]}</span>`).join('');
   const P = d.filter(processed);
 
   // 1. stacked bar sentiment per aspect (horizontal, 100%)
@@ -457,8 +512,7 @@ function renderDashboard(){
 
   // 5. language
   const langs = [...new Set(d.map(r => r.lang))];
-  const langCol = [css('--accent'), css('--neu'), css('--pos'), css('--nm')];
-  draw('c-lang', {type:'doughnut', data:{labels: langs, datasets:[{data: langs.map(l => d.filter(r => r.lang === l).length), backgroundColor: langs.map((_, i) => langCol[i % 4]), borderColor: css('--surface'), borderWidth: 3}]},
+  draw('c-lang', {type:'doughnut', data:{labels: langs.map(l => LANG_ID[l] || l), datasets:[{data: langs.map(l => d.filter(r => r.lang === l).length), backgroundColor: langs.map(l => css(LANG_VAR[l] || '--lang-x')), borderColor: css('--surface'), borderWidth: 3}]},
     options:{cutout:'62%', plugins:{legend:{display:true, position:'right', labels:{boxWidth:10, boxHeight:10}}}}});
 
   // 6. rating distribution
@@ -483,7 +537,7 @@ function renderExplorer(d){
     return out;
   };
   $('#explorer').innerHTML = `<thead><tr><th>Outlet</th><th>★</th><th>Review</th>${ASPECTS.map(x => `<th>${TITLE[x]}</th>`).join('')}<th>Bukti · ${TITLE[a]}</th></tr></thead><tbody>` +
-    (rows.length ? rows.map(r => `<tr><td>${esc(r.outlet)}${r.flag ? '<div class="flag">⚑ perlu ditinjau</div>' : ''}</td><td class="mono">${r.rating ?? '–'}</td><td class="text">${hl(r.text, r[a + '_ev'])}<div class="small muted mono">${esc(r.id)} · ${esc(r.lang)}</div></td>${ASPECTS.map(x => `<td>${r[x] ? pill(r[x]) : '–'}</td>`).join('')}<td class="ev">${esc(r[a + '_ev']) || '–'}</td></tr>`).join('')
+    (rows.length ? rows.map(r => `<tr><td>${esc(r.outlet)}${r.flag ? '<div class="flag">⚑ perlu ditinjau</div>' : ''}</td><td class="mono">${r.rating ?? '–'}</td><td class="text">${hl(r.text, r[a + '_ev'])}<div class="small muted" style="display:flex;gap:10px;margin-top:4px"><span class="mono">${esc(r.id)}</span>${langTag(r.lang)}</div></td>${ASPECTS.map(x => `<td>${r[x] ? pill(r[x]) : '–'}</td>`).join('')}<td class="ev">${esc(r[a + '_ev']) || '–'}</td></tr>`).join('')
       : `<tr><td colspan="8" class="muted">Tidak ada review yang cocok dengan filter.</td></tr>`) + '</tbody>';
 }
 ['#f-outlet','#f-lang','#f-rating','#f-outlet-aspect'].forEach(s => $(s).addEventListener('change', renderDashboard));
@@ -671,14 +725,22 @@ $('#single-run').addEventListener('click', async () => {
   try {
     const t0 = performance.now();
     const r = await predict(text);
-    $('#single-meta').textContent = `Bahasa: ${r.lang} · ${r.status} · ${((performance.now() - t0) / 1000).toFixed(1)} detik`;
+    $('#single-meta').textContent = `${LANG_ID[r.lang] || r.lang} · ${r.status} · ${((performance.now() - t0) / 1000).toFixed(1)} detik`;
     if (!r.status.startsWith('Processed')){ box.innerHTML = `<div class="notice">${esc(r.status)}</div>`; return; }
-    box.innerHTML = `<div class="aspect-cards">${ASPECTS.map(a => `<div class="acard ${r[a] === 'Not Mentioned' ? '' : r[a]}"><span class="name">${TITLE[a]}</span><span class="lab">${esc(r[a])}</span>
-        <div class="meter" title="Skor deteksi aspek ${r[a + '_m']}"><i style="width:${Math.round(r[a + '_m'] * 100)}%"></i></div>
-        <span class="small muted mono">mention ${r[a + '_m'].toFixed(2)}${r[a + '_score'] ? ' · sentimen ' + r[a + '_score'].toFixed(2) : ''}</span>
-        <span class="ev">${esc(r[a + '_ev']) || 'Tidak ada klausa yang membahas aspek ini.'}</span></div>`).join('')}</div>
+    const praised = ASPECTS.filter(a => r[a] === 'Positive').map(a => TITLE[a]);
+    const complained = ASPECTS.filter(a => r[a] === 'Negative').map(a => TITLE[a]);
+    box.innerHTML = `<div class="summary">
+        ${praised.length ? `<span class="pill Positive">${ICON.Positive}Dipuji</span><b>${praised.join(', ')}</b>` : ''}
+        ${complained.length ? `<span class="pill Negative">${ICON.Negative}Dikeluhkan</span><b>${complained.join(', ')}</b>` : ''}
+        ${!praised.length && !complained.length ? '<span class="muted">Tidak ada pujian atau keluhan yang jelas pada empat aspek.</span>' : ''}
+        <span class="muted small" style="margin-left:auto">${langTag(r.lang)}</span></div>
+      <div class="aspect-cards">${ASPECTS.map(a => { const l = r[a]; const nm = l === 'Not Mentioned'; return `<div class="acard ${nm ? '' : l}">
+        <div class="top"><span class="face">${ICON[l]}</span><div><div class="name">${TITLE[a]}</div><div class="lab">${ID_LABEL[l]}</div></div></div>
+        ${nm ? '' : `<div class="meter-row"><span><span>Keyakinan sentimen</span><span class="mono">${Math.round(r[a + '_score'] * 100)}%</span></span><div class="meter"><i style="width:${Math.round(r[a + '_score'] * 100)}%"></i></div></div>`}
+        <span class="ev ${nm ? 'none' : ''}">${nm ? 'Aspek ini tidak dibahas di review.' : '“' + esc(r[a + '_ev']) + '”'}</span>
+        <span class="sub mono">skor aspek ${r[a + '_m'].toFixed(2)}</span></div>`; }).join('')}</div>
       ${r.flag ? `<div class="notice">Ada indikasi opini berlawanan dalam aspek yang sama. Periksa teks dan label agregat.</div>` : ''}
-      <p class="small muted">Neutral: disebut tanpa opini jelas. Not Mentioned: aspek tidak dibahas. Skor model bukan jaminan akurasi.</p>
+      <p class="small muted">Netral: aspek disebut tanpa opini jelas. Tidak dibahas: aspek tidak muncul di review. Persentase adalah keyakinan model, bukan jaminan benar.</p>
       <details class="panel"><summary style="cursor:pointer"><b>Diagnostik per klausa</b></summary>
         <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Klausa</th>${ASPECTS.map(a => `<th>${TITLE[a]}</th>`).join('')}<th>Neg / Neu / Pos</th></tr></thead><tbody>
         ${r.clauses.map(x => `<tr><td>${esc(x.c)}</td>${x.m.map(v => `<td class="mono" style="${v >= .25 ? 'font-weight:600;color:var(--accent)' : 'color:var(--muted)'}">${v.toFixed(2)}</td>`).join('')}<td class="mono">${x.s.map(v => v.toFixed(2)).join(' / ')}</td></tr>`).join('')}
@@ -749,7 +811,7 @@ $('#batch-run').addEventListener('click', async () => {
     $('#batch-status').textContent = `${out.length} review selesai dalam ${((performance.now() - t0) / 1000).toFixed(1)} detik.`;
     $('#batch-table-wrap').hidden = false;
     $('#batch-table').innerHTML = `<thead><tr><th>ID</th><th>Outlet</th><th>Review</th><th>Bahasa</th>${ASPECTS.map(a => `<th>${TITLE[a]}</th>`).join('')}<th>Status</th></tr></thead><tbody>` +
-      out.map(r => `<tr><td class="mono">${esc(r.id)}</td><td>${esc(r.outlet)}${r.flag ? '<div class="flag">⚑ perlu ditinjau</div>' : ''}</td><td class="text">${esc(r.text)}</td><td class="small">${esc(r.lang)}</td>${ASPECTS.map(a => `<td>${r[a] ? pill(r[a]) : '–'}</td>`).join('')}<td class="small muted">${esc(r.status)}</td></tr>`).join('') + '</tbody>';
+      out.map(r => `<tr><td class="mono">${esc(r.id)}</td><td>${esc(r.outlet)}${r.flag ? '<div class="flag">⚑ perlu ditinjau</div>' : ''}</td><td class="text">${esc(r.text)}</td><td>${langTag(r.lang)}</td>${ASPECTS.map(a => `<td>${r[a] ? pill(r[a]) : '–'}</td>`).join('')}<td class="small muted">${esc(r.status)}</td></tr>`).join('') + '</tbody>';
     $('#batch-dl').disabled = false; $('#batch-dash').disabled = false;
   } catch (e) {
     $('#batch-status').textContent = 'Analisis gagal: ' + (e?.message || e);
@@ -763,7 +825,7 @@ setupFilters();
 renderModelStatus();
 updateBatchInfo(true);
 const start = location.hash.slice(1);
-show(['dashboard','single','batch','method'].includes(start) ? start : 'dashboard');
+show(start === 'method' ? 'about' : ['dashboard','single','batch','about'].includes(start) ? start : 'dashboard');
 </script>
 </body>
 </html>
