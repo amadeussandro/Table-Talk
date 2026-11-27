@@ -1,0 +1,4 @@
+*.onnx binary
+*.onnx_data* binary
+*.png binary
+*.ico binary

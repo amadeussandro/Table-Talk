@@ -29,9 +29,9 @@ All 80 demo reviews were run in the browser and compared with `curated_predictio
 
 `python-original/parity.py` re-runs the original `inference.py` on chosen review IDs.
 
-## Setup from the Google Drive copy (models are not included)
+## Models
 
-The Drive copy leaves out `public/models/` (~360 MB) and the Python models and virtualenv. Recreate them before deploying, otherwise live analysis breaks. In PowerShell, from `python-original`:
+The GitHub repo includes the web models in `public/models/` (~360 MB, every file under 100 MB), so a fresh clone can be deployed as is. The Google Drive copy leaves them out. The original Python models (268 MB per file) and the virtualenv are in neither; recreate them as below. If you deploy from the Drive copy, recreate `public/models/` first, otherwise live analysis breaks. In PowerShell, from `python-original`:
 
 ```
 python -m venv .venv
