@@ -393,6 +393,31 @@ nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.92);box-shado
 .lecturer-card{border:1px solid rgba(255,255,255,.14);background:linear-gradient(160deg,#1A4434,#0F2C21)}
 .hero-actions .btn{white-space:nowrap}
 .acard .low{font-size:.75rem;color:var(--neu);font-weight:500}
+/* ---- band: full-bleed, fades into the page ---- */
+.hero{max-width:none}
+.hero:not(.hero-row)>*{max-width:820px}
+.hero::before{bottom:-240px;background:linear-gradient(180deg,var(--band-1) 0,var(--band-1) calc(100% - 250px),color-mix(in srgb,var(--band-1) 78%,var(--bg)) calc(100% - 190px),color-mix(in srgb,var(--band-1) 40%,var(--bg)) calc(100% - 110px),color-mix(in srgb,var(--band-1) 12%,var(--bg)) calc(100% - 45px),var(--bg) 100%)}
+/* ---- CSV analysis ---- */
+.batch-card{display:grid;gap:18px}
+.seg-ctl{display:inline-flex;justify-self:start;padding:4px;border-radius:999px;background:var(--sunk);border:1px solid var(--line)}
+.seg-ctl label{cursor:pointer}
+.seg-ctl input{position:absolute;opacity:0;pointer-events:none}
+.seg-ctl span{display:block;padding:8px 16px;border-radius:999px;font-weight:500;font-size:.9rem;color:var(--muted)}
+.seg-ctl input:checked+span{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgba(16,28,22,.12)}
+.seg-ctl input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.drop{position:relative;display:grid;justify-items:center;gap:6px;text-align:center;padding:34px 20px;border:1.5px dashed color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:var(--r);background:color-mix(in srgb,var(--accent) 4%,var(--surface));cursor:pointer;transition:background .15s,border-color .15s}
+.drop:hover,.drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+.drop.has{border-style:solid}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.drop input:focus-visible~.drop-t{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
+.drop-ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);color:var(--accent)}
+.drop-ico svg{width:20px;height:20px}
+.drop-t{font-weight:500}
+.drop-t u{color:var(--accent);text-underline-offset:3px}
+.drop-s{font-size:.8rem;color:var(--muted)}
+.batch-actions{align-items:end;gap:10px}
+.btn.primary:disabled{opacity:.45}
+.team{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -526,14 +551,18 @@ nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.92);box-shado
     <p>Pilih dataset demo atau upload review milikmu. Hasilnya bisa langsung dilihat di Dashboard dan diunduh.</p>
   </div>
   <div class="model-status" id="model-status-batch"></div>
-  <div class="panel" style="display:grid;gap:14px">
-    <div class="row" role="radiogroup" aria-label="Sumber data">
-      <label><input type="radio" name="bsrc" value="upload" checked> Upload CSV</label>
-      <label><input type="radio" name="bsrc" value="demo"> Demo bundled (80 review terkurasi)</label>
+  <div class="panel batch-card">
+    <div class="seg-ctl" role="radiogroup" aria-label="Sumber data">
+      <label><input type="radio" name="bsrc" value="upload" checked><span>Upload CSV</span></label>
+      <label><input type="radio" name="bsrc" value="demo"><span>Demo 80 review</span></label>
     </div>
-    <div id="upload-box" style="display:grid;gap:10px">
-      <label for="csv-file" class="eyebrow">File CSV · minimal satu kolom teks review · maks 10 MB</label>
-      <input type="file" id="csv-file" accept=".csv,text/csv">
+    <div id="upload-box" style="display:grid;gap:14px">
+      <label class="drop" for="csv-file" id="drop">
+        <input type="file" id="csv-file" accept=".csv,text/csv">
+        <span class="drop-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
+        <span class="drop-t" id="csv-name">Tarik file CSV ke sini, atau <u>pilih file</u></span>
+        <span class="drop-s">Minimal satu kolom teks review · maks 10 MB</span>
+      </label>
       <div class="filters" id="col-pickers" hidden>
         <div class="field"><label for="col-text">Kolom review</label><select id="col-text"></select></div>
         <div class="field"><label for="col-outlet">Kolom outlet</label><select id="col-outlet"></select></div>
@@ -541,7 +570,7 @@ nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.92);box-shado
       </div>
     </div>
     <p class="small muted" id="batch-info"></p>
-    <div class="row">
+    <div class="row batch-actions">
       <div class="field"><label for="batch-limit">Jumlah review</label><input type="number" id="batch-limit" min="1" value="10" style="width:110px"></div>
       <button class="btn primary" id="batch-run" type="button">Analyze reviews</button>
       <button class="btn" id="batch-dl" type="button" disabled>Download CSV</button>
@@ -663,6 +692,7 @@ const data = () => state.source === 'session' && state.session ? state.session :
 /* ---------------- tabs ---------------- */
 function show(view){
   document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.view === view));
+  document.querySelector(`nav.tabs button[data-view="${view}"]`)?.scrollIntoView({block: 'nearest', inline: 'center'});
   document.querySelectorAll('section.view').forEach(s => s.hidden = s.id !== 'view-' + view);
   if (location.hash.slice(1) !== view) history.replaceState(null, '', '#' + view);
   if (view === 'dashboard') renderDashboard();
@@ -1106,12 +1136,24 @@ function updateBatchInfo(reset){
   if (reset || +lim.value > +lim.max) lim.value = Math.min(batchSrc() === 'demo' ? 10 : 30, +lim.max);
   $('#batch-info').textContent = batchSrc() === 'demo'
     ? `80 review demo tersedia. Mulai dari 5–10 review; satu review butuh beberapa detik di browser.`
-    : uploaded ? `${rows.length} review dipertahankan dari ${uploaded.length} baris (duplikat atau kurang dari 3 kata dilewati).` : 'Pilih file CSV (maksimal 10 MB).';
+    : uploaded ? `${rows.length} review dipertahankan dari ${uploaded.length} baris (duplikat atau kurang dari 3 kata dilewati).` : 'Belum ada file dipilih.';
   $('#batch-run').disabled = !rows.length;
 }
 document.querySelectorAll('input[name=bsrc]').forEach(r => r.addEventListener('change', () => updateBatchInfo(true)));
 ['#col-text','#col-outlet','#col-rating'].forEach(s => $(s).addEventListener('change', () => updateBatchInfo(true)));
+(() => {
+  const drop = $('#drop');
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', e => {
+    e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (!f) return;
+    const dt = new DataTransfer(); dt.items.add(f); $('#csv-file').files = dt.files;
+    $('#csv-file').dispatchEvent(new Event('change', {bubbles: true}));
+  });
+})();
 $('#csv-file').addEventListener('change', e => {
+  const f0 = e.target.files?.[0]; $('#csv-name').innerHTML = f0 ? `<b>${esc(f0.name)}</b> · ${f0.size < 1024 ? '< 1' : Math.round(f0.size / 1024)} KB · <u>ganti file</u>` : 'Tarik file CSV ke sini, atau <u>pilih file</u>';
+  $('#drop').classList.toggle('has', !!f0);
   const file = e.target.files[0]; if (!file) return;
   if (file.size > 10e6){ $('#batch-info').textContent = 'File maksimal 10 MB.'; return; }
   Papa.parse(file, {header: true, skipEmptyLines: true, complete: res => {
