@@ -330,6 +330,7 @@ footer{position:relative;z-index:1}
   header.top .wrap{gap:10px;padding-block:10px}
   nav.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%;margin:0 -16px;padding:2px 16px;width:calc(100% + 32px)}
   nav.tabs::-webkit-scrollbar{display:none}
+  nav.tabs{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
   nav.tabs button{flex:none;padding:7px 12px;font-size:.85rem}
   main{padding-block:24px 48px}
   .filters{display:grid;grid-template-columns:1fr 1fr;align-items:end}
@@ -391,6 +392,7 @@ nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.92);box-shado
   nav.tabs{margin:0 -14px;padding:2px 14px;width:calc(100% + 28px)}}
 .lecturer-card{border:1px solid rgba(255,255,255,.14);background:linear-gradient(160deg,#1A4434,#0F2C21)}
 .hero-actions .btn{white-space:nowrap}
+.acard .low{font-size:.75rem;color:var(--neu);font-weight:500}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -693,7 +695,9 @@ const colorOf = l => ({Positive:css('--pos'), Negative:css('--neg'), Neutral:css
 // chart palette: one green identity, told apart by lightness; every bar is a gradient
 const GRAD = {Positive:['#6DB892', '#2F7D58'], Neutral:['#D6E8DD', '#B3D3C0'], Negative:['#5E7469', '#33463C'], 'Not Mentioned':['#F0F4F1', '#E2EAE4']};
 const RAMP = ['#CBE3D5', '#3A8A63'];
-const gradCss = l => `linear-gradient(90deg,${GRAD[l][0]},${GRAD[l][1]})`;
+const isDark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+const stopsOf = l => l === 'Not Mentioned' && isDark() ? ['#26302B', '#2E3A34'] : GRAD[l];
+const gradCss = l => `linear-gradient(90deg,${stopsOf(l)[0]},${stopsOf(l)[1]})`;
 function fill(stops){
   return c => {
     const ch = c.chart, a = ch.chartArea; if (!a) return stops[1];
@@ -701,7 +705,7 @@ function fill(stops){
     g.addColorStop(0, stops[0]); g.addColorStop(1, stops[1]); return g;
   };
 }
-const fillOf = l => fill(GRAD[l]);
+const fillOf = l => fill(stopsOf(l));
 function chartDefaults(){
   Chart.defaults.font.family = css('--font-body');
   Chart.defaults.color = css('--muted');
@@ -709,6 +713,8 @@ function chartDefaults(){
   Chart.defaults.plugins.legend.display = false;
   Chart.defaults.maintainAspectRatio = false;
   Chart.defaults.animation = matchMedia('(prefers-reduced-motion: reduce)').matches ? false : {duration: 350};
+  // gradient fills are CanvasGradient objects, which Chart.js cannot tween; animating them throws and stops the re-render
+  Chart.defaults.animations.colors = false;
 }
 function draw(id, config){
   state.charts[id]?.destroy();
@@ -882,12 +888,17 @@ function downloadCSV(rows, name){
 
 /* ---------------- language (lightweight stand-in for Lingua) ---------------- */
 const ID_WORDS = new Set('yang dan di ini itu tidak enak banget makanannya pelayannya harganya nyaman ga gak nggak engga tapi tetapi tempatnya foodnya mahal murah pelayanan sangat juga sudah udah untuk dengan ada sama kurang lama bagus banyak buat bisa aja kok sih deh karena jadi lagi masih makanan minuman harga tempat suasana ramah saya kami kita mereka dari ke pada atau lebih paling cukup agak sekali sayang mantap recommended rekomendasi pesan pesen datang pelayan minumnya rasanya porsinya tempat nya lumayan kalau kalo belum pernah selalu hanya cuma aku bgt yg tdk utk dgn sy kak mas mba mbak'.split(' '));
-const EN_WORDS = new Set('the was were is are but service food staff price very and terrible good great place with this that it we they our for not have had nice friendly really would atmosphere of to in my you their there been be at on an a so too also just definitely amazing delicious excellent bad rude slow worth will again best love loved even music kinda tho cant can dont didnt no all ok okay'.split(' '));
+const EN_WORDS = new Set('the was were is are but service food staff price very and terrible good great place with this that it we they our for not have had nice friendly really would atmosphere of to in my you their there been be at on an a so too also just definitely amazing delicious excellent bad rude slow worth will again best love loved even music kinda tho cant can dont didnt no all ok okay cozy vibes taste portion waiter'.split(' '));
 function detectLanguage(text){
   const words = (text.toLowerCase().match(/[\p{L}\p{M}]+/gu) || []);
   if (words.length < 3) return 'Unsupported/Unclear';
   let id = 0, en = 0;
-  for (const w of words){ if (ID_WORDS.has(w)) id++; if (EN_WORDS.has(w)) en++; }
+  for (const w of words){
+    // code-mixed stems like "servicenya", "foodnya": English word + Indonesian -nya counts for both
+    const stem = w.length > 5 && w.endsWith('nya') ? w.slice(0, -3) : w;
+    if (ID_WORDS.has(w) || stem !== w) id++;
+    if (EN_WORDS.has(w) || EN_WORDS.has(stem)) en++;
+  }
   // Too few Indonesian/English cue words (e.g. French with one loanword) -> skip, like Lingua's low confidence.
   if (id + en < 2 || (id + en) / words.length < 0.15) return 'Unsupported/Unclear';
   if (id >= 2 && en >= 2) return 'Mixed ID–EN';
@@ -1040,7 +1051,7 @@ $('#single-text').value = EXAMPLES['Indonesia'];
 $('#single-run').addEventListener('click', async () => {
   const text = $('#single-text').value;
   const box = $('#single-result');
-  if ((text.trim().match(/[\p{L}\p{M}]+/gu) || []).length < 3){ box.innerHTML = `<div class="notice">Masukkan minimal tiga kata agar review cukup informatif.</div>`; return; }
+  if ((text.trim().match(/[\p{L}\p{M}]+/gu) || []).length < 3){ $('#single-meta').textContent = ''; box.innerHTML = `<div class="notice">Masukkan minimal tiga kata agar review cukup informatif.</div>`; return; }
   const btn = $('#single-run'); btn.disabled = true; btn.textContent = modelUI.state === 'ready' ? 'Menganalisis…' : 'Memuat model…';
   try {
     const t0 = performance.now();
@@ -1057,6 +1068,7 @@ $('#single-run').addEventListener('click', async () => {
       <div class="aspect-cards">${ASPECTS.map(a => { const l = r[a]; const nm = l === 'Not Mentioned'; return `<div class="acard ${nm ? '' : l}">
         <div class="top"><span class="face">${ICON[l]}</span><div><div class="name">${TITLE[a]}</div><div class="lab">${ID_LABEL[l]}</div></div></div>
         ${nm ? '' : `<div class="meter-row"><span><span>Keyakinan sentimen</span><span class="mono">${Math.round(r[a + '_score'] * 100)}%</span></span><div class="meter"><i style="width:${Math.round(r[a + '_score'] * 100)}%"></i></div></div>`}
+        ${!nm && r[a + '_score'] < .6 ? '<span class="low">Keyakinan rendah, baca ulang teksnya</span>' : ''}
         <span class="ev ${nm ? 'none' : ''}">${nm ? 'Aspek ini tidak dibahas di review.' : '“' + esc(r[a + '_ev']) + '”'}</span>
         <span class="sub mono">skor aspek ${r[a + '_m'].toFixed(2)}</span></div>`; }).join('')}</div>
       ${r.flag ? `<div class="notice">Ada indikasi opini berlawanan dalam aspek yang sama. Periksa teks dan label agregat.</div>` : ''}
