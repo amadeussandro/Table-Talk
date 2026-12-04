@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>TableTalk · Group 3</title>
+<title>TableTalk</title>
 <meta name="description" content="Analisis sentimen review restoran per aspek: Food, Service, Ambience, Price. Indonesia, English, campuran.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: deep-green gradient band behind a pill nav and a greeting hero; white rounded cards float over its lower edge; dashboard opens with a 3x2 bento (stat, aspect chart, insight, aspect bars, review feed, rating chart). */
+/* Layout: deep-green gradient band behind a pill nav and a large wordmark hero; white rounded cards float over its lower edge; dashboard opens with a 3x2 bento (stat, aspect chart, insight, aspect bars, review feed, rating chart). */
 :root{
   --bg:#F1F5F2; --surface:#FFFFFF; --sunk:#EDF2EE; --line:#E1E9E3;
   --fg:#16211B; --muted:#5B6B61; --accent:#2F6B4C; --accent-fg:#FFFFFF;
@@ -418,6 +418,7 @@ nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.92);box-shado
 .batch-actions{align-items:end;gap:10px}
 .btn.primary:disabled{opacity:.45}
 .team{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.hero h1.wordmark{font-size:clamp(3.2rem,9vw,6rem);line-height:.95;letter-spacing:-.05em;font-weight:700}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -427,7 +428,7 @@ nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.92);box-shado
   <div class="wrap">
     <div class="brand">
       <span class="logo"><svg width="18" height="18" viewBox="0 0 26 26" aria-hidden="true"><path d="M6 8h14M6 13h9M6 18h11" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span>
-      <div>TableTalk<br><small>Group 3 · Restaurant intelligence</small></div>
+      <div>TableTalk<br><small>Restaurant review intelligence</small></div>
     </div>
     <nav class="tabs" role="tablist" aria-label="Workspace">
       <button role="tab" data-view="dashboard" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Dashboard</button>
@@ -446,7 +447,7 @@ nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.92);box-shado
   <div class="hero hero-row">
     <div>
       <span class="eyebrow">Multilingual aspect sentiment analysis</span>
-      <h1 id="greet">Halo, Group 3.</h1>
+      <h1 class="wordmark">TableTalk</h1>
       <p>Lihat apa yang pelanggan sukai dan keluhkan dari makanan, pelayanan, suasana dan harga, per outlet.</p>
     </div>
     <div class="hero-actions">
@@ -585,8 +586,8 @@ nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.92);box-shado
 <!-- ABOUT -->
 <section class="view" id="view-about" hidden>
   <div class="hero">
-    <span class="eyebrow">About · Group 3 · AI Software &amp; Toolkits</span>
-    <h1>Dibuat oleh Group 3.</h1>
+    <span class="eyebrow">About · AI Software &amp; Toolkits</span>
+    <h1>Tim di balik TableTalk.</h1>
     <p>TableTalk membantu pengelola restoran membaca review pelanggan per aspek: makanan, pelayanan, suasana dan harga. Review bisa berbahasa Indonesia, Inggris, atau campuran.</p>
   </div>
 
@@ -660,7 +661,7 @@ nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.92);box-shado
   <div class="notice">Hasil membantu menemukan pola untuk ditinjau. Pengelola tetap perlu membaca review asli. Teks review bisa memuat nama pribadi; periksa sebelum dipakai di presentasi publik.</div>
 </section>
 </main>
-<footer><div class="wrap">TableTalk · Group 3 · AI Software &amp; Toolkits · model clause-two-stage-v4 · hasil adalah prediksi model, bukan label manusia</div></footer>
+<footer><div class="wrap">TableTalk · AI Software &amp; Toolkits · model clause-two-stage-v4 · hasil adalah prediksi model, bukan label manusia</div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
@@ -824,12 +825,7 @@ function renderDashboard(){
 }
 
 const OUTLET_COLORS = ['#2F6B4C', '#3B76C4', '#8A5BD6', '#E07B39', '#C2416B', '#1F8A8A', '#B08A1E', '#5B6B61'];
-function greeting(){
-  const h = new Date().getHours();
-  return h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam';
-}
 function renderTopCards(d, flagged, avg){
-  $('#greet').textContent = `${greeting()}, Group 3.`;
   const P = d.filter(processed);
   const ment = a => P.filter(r => r[a] && r[a] !== 'Not Mentioned');
   const count = (a, l) => P.filter(r => r[a] === l).length;

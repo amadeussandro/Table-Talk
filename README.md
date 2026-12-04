@@ -1,4 +1,4 @@
-# TableTalk web (Group 3)
+# TableTalk web
 
 Live: https://tabletalk-group3.vercel.app
 
