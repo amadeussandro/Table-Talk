@@ -1,6 +1,6 @@
 # TableTalk web
 
-Live: https://tabletalk-group3.vercel.app
+Live: https://tabletalk-app.vercel.app (the old address https://tabletalk-group3.vercel.app still works)
 
 A static web version of the Streamlit TableTalk app. It is one file, `public/index.html`, with the 80 curated demo predictions embedded. Analysis runs in the visitor's browser (transformers.js + ONNX Runtime Web), so it needs no server and no API key.
 
